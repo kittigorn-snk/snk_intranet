@@ -1,0 +1,216 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "mysql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id                   String    @id @default(cuid())
+  username             String    @unique @db.VarChar(50)
+  passwordHash         String    @db.VarChar(255)
+  displayName          String?   @db.VarChar(100)
+  role                 String    @default("admin") @db.VarChar(20)
+  isActive             Boolean   @default(true)
+  mustChangePassword   Boolean   @default(true)
+  failedLoginAttempts  Int       @default(0)
+  lockedUntil          DateTime?
+  lastLoginAt          DateTime?
+  sessionVersion       Int       @default(0)
+  email                String?   @db.VarChar(150)
+  telegramChatId       String?   @db.VarChar(50)
+  notifyEmail          Boolean   @default(false)
+  notifyTelegram       Boolean   @default(false)
+  notifyOnLogin        Boolean   @default(true)
+  notifyDigest         Boolean   @default(false)
+  createdAt            DateTime  @default(now())
+  updatedAt            DateTime  @updatedAt
+}
+
+model AuditLog {
+  id         String   @id @default(cuid())
+  actorId    String?  @db.VarChar(100)
+  actorName  String?  @db.VarChar(100)
+  action     String   @db.VarChar(80)
+  entity     String   @db.VarChar(80)
+  entityId   String?  @db.VarChar(100)
+  summary    String   @db.Text
+  ip         String?  @db.VarChar(80)
+  createdAt  DateTime @default(now())
+
+  @@index([createdAt])
+  @@index([action])
+}
+
+model NotificationDigest {
+  id        String   @id @default(cuid())
+  userId    String   @db.VarChar(100)
+  title     String   @db.VarChar(200)
+  summary   String   @db.Text
+  path      String   @db.VarChar(200)
+  createdAt DateTime @default(now())
+
+  @@index([userId, createdAt])
+}
+
+model Link {
+  id          String   @id @default(cuid())
+  title       String
+  url         String
+  category    String
+  description String?
+  sortOrder   Int      @default(0)
+  createdAt   DateTime @default(now())
+}
+
+model Document {
+  id          String   @id @default(cuid())
+  title       String
+  description String?
+  fileName    String
+  storedName  String
+  mimeType    String
+  size        Int
+  createdAt   DateTime @default(now())
+}
+
+model DownloadItem {
+  id          String   @id @default(cuid())
+  title       String   @db.VarChar(200)
+  description String?  @db.Text
+  category    String   @default("software") @db.VarChar(30)
+  version     String?  @db.VarChar(50)
+  fileName    String   @db.VarChar(255)
+  storedName  String   @db.VarChar(255)
+  mimeType    String   @db.VarChar(120)
+  size        Int
+  sortOrder   Int      @default(0)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}
+
+model Popup {
+  id           String    @id @default(cuid())
+  title        String    @db.VarChar(200)
+  body         String    @db.Text
+  imageUrl     String?   @db.VarChar(500)
+  imageStored  String?   @db.VarChar(255)
+  linkUrl      String?   @db.VarChar(500)
+  linkLabel    String?   @db.VarChar(100)
+  isActive     Boolean   @default(true)
+  showOnce     Boolean   @default(true)
+  startAt      DateTime?
+  endAt        DateTime?
+  sortOrder    Int       @default(0)
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+}
+
+model Announcement {
+  id          String   @id @default(cuid())
+  title       String
+  body        String
+  publishedAt DateTime @default(now())
+  isPinned    Boolean  @default(false)
+  createdAt   DateTime @default(now())
+}
+
+model VideoTutorial {
+  id          String   @id @default(cuid())
+  title       String
+  description String?
+  software    String
+  videoUrl    String
+  embedUrl    String?
+  createdAt   DateTime @default(now())
+}
+
+model Feedback {
+  id         String   @id @default(cuid())
+  name       String   @db.VarChar(100)
+  department String?  @db.VarChar(100)
+  contact    String?  @db.VarChar(150)
+  category   String   @db.VarChar(30)
+  message    String   @db.Text
+  status     String   @default("new") @db.VarChar(20)
+  adminNote  String?  @db.Text
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+}
+
+model WifiRequest {
+  id           String   @id @default(cuid())
+  requesterName String  @db.VarChar(100)
+  department   String   @db.VarChar(100)
+  contact      String   @db.VarChar(150)
+  guestName    String?  @db.VarChar(150)
+  deviceType   String   @db.VarChar(30)
+  deviceCount  Int      @default(1)
+  purpose      String   @db.Text
+  startDate    DateTime
+  endDate      DateTime?
+  status       String   @default("new") @db.VarChar(20)
+  adminNote    String?  @db.Text
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+}
+
+model CctvRequest {
+  id              String   @id @default(cuid())
+  requesterName   String   @db.VarChar(100)
+  employeeId      String?  @db.VarChar(50)
+  department      String   @db.VarChar(100)
+  position        String   @db.VarChar(100)
+  contact         String   @db.VarChar(150)
+  supervisorName  String?  @db.VarChar(100)
+  accessType      String   @db.VarChar(30)
+  cameraZone      String   @db.VarChar(200)
+  purpose         String   @db.Text
+  incidentRef     String?  @db.VarChar(100)
+  startAt         DateTime
+  endAt           DateTime
+  policyAccepted  Boolean  @default(false)
+  status          String   @default("new") @db.VarChar(20)
+  adminNote       String?  @db.Text
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+}
+
+model FaqItem {
+  id          String   @id @default(cuid())
+  question    String   @db.VarChar(300)
+  answer      String   @db.Text
+  category    String   @default("general") @db.VarChar(50)
+  keywords    String?  @db.VarChar(500)
+  sortOrder   Int      @default(0)
+  isPublished Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}
+
+model ChatThread {
+  id            String        @id @default(cuid())
+  accessToken   String        @unique @db.VarChar(64)
+  guestName     String        @db.VarChar(100)
+  department    String?       @db.VarChar(100)
+  contact       String?       @db.VarChar(150)
+  status        String        @default("open") @db.VarChar(20)
+  lastMessageAt DateTime      @default(now())
+  createdAt     DateTime      @default(now())
+  updatedAt     DateTime      @updatedAt
+  messages      ChatMessage[]
+}
+
+model ChatMessage {
+  id        String     @id @default(cuid())
+  threadId  String
+  thread    ChatThread @relation(fields: [threadId], references: [id], onDelete: Cascade)
+  sender    String     @db.VarChar(20)
+  body      String     @db.Text
+  faqItemId String?    @db.VarChar(100)
+  createdAt DateTime   @default(now())
+
+  @@index([threadId, createdAt])
+}

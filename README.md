@@ -1,36 +1,122 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# SNK Intranet
 
-## Getting Started
+A simple organization intranet built with Next.js, Prisma, and MySQL.
 
-First, run the development server:
+## Features
+
+- **External Links** — categorized shortcuts to websites and systems
+- **Document Center** — upload, list, and download PDF files
+- **Announcements** — news / PR board with pin support
+- **Video Tutorials** — embed or link software training videos
+- **Light / Dark mode** — formal navy theme with a top-bar toggle
+- **Admin users** — username/password accounts with management UI
+
+## Requirements
+
+- Node.js 20+
+- npm
+- MySQL / MariaDB on localhost
+
+## Setup
+
+1. Install dependencies:
+
+```bash
+npm install
+```
+
+2. Create the database and a dedicated app user (as MySQL root):
+
+```bash
+mysql -u root -p < scripts/setup-mysql-app-user.sql
+```
+
+Edit the password in that SQL file before running it (replace `CHANGE_THIS_DB_PASSWORD`).
+
+3. Copy environment variables:
+
+```bash
+copy .env.example .env
+```
+
+Edit `.env`:
+
+- `DATABASE_URL` — use the `snk_app` user (not root)
+- `SESSION_SECRET` — long random string (48+ characters)
+- `FORCE_HTTPS` — `true` in production behind a reverse proxy
+- `ADMIN_SEED_USERNAME` / `ADMIN_SEED_PASSWORD` — only for first seed
+
+4. Apply the schema:
+
+```bash
+npm run db:migrate
+```
+
+For local schema development that needs a Prisma shadow database, temporarily use a MySQL admin URL, then switch `.env` back to `snk_app`.
+
+5. Seed sample content + first admin (if none exists):
+
+```bash
+npm run seed
+```
+
+6. Start the development server:
 
 ```bash
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Open [http://localhost:3007](http://localhost:3007).
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+## Admin
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+1. Open **Admin Login**
+2. Sign in with the seeded admin account
+3. You will be required to **change password** on first login
+4. Manage content and other admins under **Admin Users**
+5. Logout when finished
 
-## Learn More
+Public visitors remain read-only.
 
-To learn more about Next.js, take a look at the following resources:
+Do not store real admin passwords in git or README. Keep them only in `.env` (local) or a secrets manager (production).
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+## Security
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+- Passwords hashed with bcrypt (cost 12)
+- Session cookie: httpOnly + SameSite=Lax (+ Secure in production)
+- Account lock after 5 failed attempts (15 minutes)
+- IP login rate limit: 20 attempts / 15 minutes
+- HTTPS redirect in production (`FORCE_HTTPS` / `NODE_ENV=production`) behind reverse proxy
+- Dedicated MySQL user with rights limited to `snk_intranet`
+- Password policy: min 8 chars, upper, lower, number, special character
+- `mustChangePassword` forced after seed / admin password reset
 
-## Deploy on Vercel
+## Admin notifications
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+When a new **WiFi**, **CCTV**, or **Feedback** request is submitted, active admins can receive alerts by **Email** and/or **Telegram**.
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+1. Configure server env:
+   - `TELEGRAM_BOT_TOKEN`
+   - `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, `SMTP_FROM`
+   - `APP_BASE_URL` (link shown in the message)
+2. Sign in as admin → **Notifications**
+3. Enable Email and/or Telegram, fill address / Chat ID, then save
+4. Use **Send test** to verify
+
+Each admin chooses their own channels independently.
+
+## Production
+
+```bash
+npm run build
+npm run start
+```
+
+Deploy behind HTTPS (Nginx/IIS/Caddy) and set:
+
+```env
+FORCE_HTTPS=true
+NODE_ENV=production
+```
+
+Uploaded PDFs are stored under `uploads/documents/` (gitignored). Back up that folder and the MySQL database with your deployment.

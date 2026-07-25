@@ -1,0 +1,162 @@
+"use client";
+
+import Link from "next/link";
+import { usePathname } from "next/navigation";
+import { useLocale } from "@/components/i18n/LocaleProvider";
+import { Button } from "@/components/ui/Button";
+import type { Permission } from "@/lib/permissions";
+
+function navClass(active: boolean) {
+  return `block rounded-md px-3 py-2.5 text-sm font-medium transition ${
+    active
+      ? "bg-[color:var(--sidebar-active)] font-semibold text-[color:var(--sidebar-active-text)] shadow-[inset_3px_0_0_0_var(--brand-navy)]"
+      : "text-[color:var(--sidebar-text)] hover:bg-[color:var(--sidebar-hover)] hover:text-[color:var(--sidebar-text-strong)]"
+  }`;
+}
+
+export function Sidebar({
+  isAdmin,
+  adminUsername,
+  adminRole,
+  permissions = [],
+  open,
+  onClose,
+}: {
+  isAdmin: boolean;
+  adminUsername?: string | null;
+  adminRole?: string | null;
+  permissions?: Permission[];
+  open: boolean;
+  onClose: () => void;
+}) {
+  const pathname = usePathname();
+  const { t } = useLocale();
+  const can = (p: Permission) => permissions.includes(p);
+
+  const nav = [
+    { href: "/", label: t.nav.home },
+    { href: "/links", label: t.nav.links },
+    { href: "/documents", label: t.nav.documents },
+    { href: "/downloads", label: t.nav.downloads },
+    { href: "/announcements", label: t.nav.announcements },
+    { href: "/videos", label: t.nav.videos },
+    { href: "/wifi", label: t.nav.wifi },
+    { href: "/cctv", label: t.nav.cctv },
+    { href: "/feedback", label: t.nav.feedback },
+    { href: "/faq", label: t.nav.faq },
+    { href: "/chat", label: t.nav.chat },
+  ];
+
+  const adminNav = [
+    can("users.manage")
+      ? { href: "/admin/users", label: t.nav.adminUsers }
+      : null,
+    can("content.popups")
+      ? { href: "/admin/popups", label: t.nav.popups }
+      : null,
+    can("audit.read") ? { href: "/admin/audit", label: t.nav.audit } : null,
+    can("notify.settings")
+      ? { href: "/admin/notifications", label: t.nav.notifications }
+      : null,
+    { href: "/admin/account", label: t.nav.changePassword },
+  ].filter(Boolean) as { href: string; label: string }[];
+
+  async function logout() {
+    await fetch("/api/auth/logout", { method: "POST" });
+    window.location.href = "/";
+  }
+
+  return (
+    <>
+      <div
+        className={`fixed inset-0 z-30 bg-black/40 transition md:hidden ${
+          open ? "opacity-100" : "pointer-events-none opacity-0"
+        }`}
+        onClick={onClose}
+      />
+      <aside
+        className={`fixed inset-y-0 left-0 z-40 flex w-72 flex-col border-r border-[var(--sidebar-border)] bg-[var(--sidebar)] transition-transform md:static md:translate-x-0 ${
+          open ? "translate-x-0" : "-translate-x-full"
+        }`}
+      >
+        <div className="border-b border-[var(--sidebar-border)] px-5 py-6">
+          <p className="text-xs font-semibold uppercase tracking-[0.18em] text-[var(--brand-accent)]">
+            {t.brandTag}
+          </p>
+          <Link
+            href="/"
+            onClick={onClose}
+            className="mt-2 block font-[family-name:var(--font-display)] text-2xl font-semibold tracking-tight text-[var(--sidebar-text-strong)]"
+          >
+            {t.brandName}
+          </Link>
+        </div>
+
+        <nav className="flex-1 space-y-1 px-3 py-4">
+          {nav.map((item) => {
+            const active =
+              item.href === "/"
+                ? pathname === "/"
+                : pathname.startsWith(item.href);
+            return (
+              <Link
+                key={item.href}
+                href={item.href}
+                onClick={onClose}
+                className={navClass(active)}
+              >
+                {item.label}
+              </Link>
+            );
+          })}
+
+          {isAdmin ? (
+            <div className="pt-4">
+              <p className="px-3 pb-2 text-[11px] font-semibold uppercase tracking-[0.16em] text-[var(--sidebar-text-muted)]">
+                {t.nav.administration}
+              </p>
+              {adminNav.map((item) => {
+                const active = pathname.startsWith(item.href);
+                return (
+                  <Link
+                    key={item.href}
+                    href={item.href}
+                    onClick={onClose}
+                    className={navClass(active)}
+                  >
+                    {item.label}
+                  </Link>
+                );
+              })}
+            </div>
+          ) : null}
+        </nav>
+
+        <div className="border-t border-[var(--sidebar-border)] px-4 py-4">
+          {isAdmin ? (
+            <div className="space-y-3">
+              <p className="text-xs text-[var(--sidebar-text-muted)]">
+                {t.auth.signedInAs}{" "}
+                <span className="font-medium text-[var(--sidebar-text-strong)]">
+                  {adminUsername || "admin"}
+                </span>
+                {adminRole ? (
+                  <span className="mt-1 block opacity-80">{adminRole}</span>
+                ) : null}
+              </p>
+              <Button variant="secondary" type="button" className="w-full" onClick={logout}>
+                {t.auth.logout}
+              </Button>
+            </div>
+          ) : (
+            <Link href="/admin/login" onClick={onClose}>
+              <Button variant="secondary" type="button" className="w-full">
+                {t.auth.adminLogin}
+              </Button>
+            </Link>
+          )}
+        </div>
+      </aside>
+    </>
+  );
+}
