@@ -32,9 +32,10 @@ async function ensureAdminUser() {
       username,
       passwordHash: await hashPassword(password),
       displayName: "Admin",
-      role: "admin",
+      role: "superadmin",
       isActive: true,
       mustChangePassword: true,
+      passwordChangedAt: new Date(),
     },
   });
 

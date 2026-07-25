@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { usePathname } from "next/navigation";
 import { useLocale } from "@/components/i18n/LocaleProvider";
 import { Button } from "@/components/ui/Button";
-import type { PublicPopup } from "@/lib/popups";
+import type { PublicPopup } from "@/lib/popup-utils";
 
 const STORAGE_PREFIX = "snk_popup_seen_";
 

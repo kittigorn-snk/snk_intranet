@@ -1,5 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 
+const ADMIN_SESSION_COOKIE = "snk_admin_session";
+
 function parseAllowlist() {
   return (process.env.ADMIN_IP_ALLOWLIST || "")
     .split(/[,;\s]+/)
@@ -7,18 +9,60 @@ function parseAllowlist() {
     .filter(Boolean);
 }
 
+/**
+ * Only trust forwarded IP headers when TRUST_PROXY=true.
+ * Never trust client-supplied X-Real-IP / CF-Connecting-IP otherwise.
+ */
 function clientIp(request: NextRequest) {
   const trustProxy = process.env.TRUST_PROXY === "true";
   if (trustProxy) {
     const forwarded = request.headers.get("x-forwarded-for");
     if (forwarded) return forwarded.split(",")[0]?.trim() || "unknown";
-    return request.headers.get("x-real-ip")?.trim() || "unknown";
+    return (
+      request.headers.get("x-real-ip")?.trim() ||
+      request.headers.get("cf-connecting-ip")?.trim() ||
+      "unknown"
+    );
   }
+  // Some runtimes attach a non-spoofable IP; not on all NextRequest typings.
+  const platformIp = (request as NextRequest & { ip?: string }).ip?.trim();
+  return platformIp || "unknown";
+}
+
+function isPublicAdminPath(path: string) {
   return (
-    request.headers.get("x-real-ip")?.trim() ||
-    request.headers.get("cf-connecting-ip")?.trim() ||
-    "unknown"
+    path === "/admin/login" ||
+    path.startsWith("/admin/invite/")
   );
+}
+
+function isExemptApiPath(path: string) {
+  return (
+    path.startsWith("/api/cron/") ||
+    path.startsWith("/api/auth/login") ||
+    path.startsWith("/api/auth/sso") ||
+    path.startsWith("/api/invites/")
+  );
+}
+
+/**
+ * Surfaces that require ADMIN_IP_ALLOWLIST when configured:
+ * - /admin/* (except login/invite)
+ * - any /api/* call that carries an admin session cookie
+ *   (covers content mutations, audit, chat admin, totp, etc.)
+ */
+function requiresAdminIpAllowlist(request: NextRequest) {
+  const path = request.nextUrl.pathname;
+
+  if (path.startsWith("/admin") && !isPublicAdminPath(path)) {
+    return true;
+  }
+
+  if (!path.startsWith("/api/") || isExemptApiPath(path)) {
+    return false;
+  }
+
+  return request.cookies.has(ADMIN_SESSION_COOKIE);
 }
 
 function withSecurityHeaders(response: NextResponse) {
@@ -71,14 +115,7 @@ export function middleware(request: NextRequest) {
     }
   }
 
-  const path = request.nextUrl.pathname;
-  const isAdminSurface =
-    path.startsWith("/admin") ||
-    path.startsWith("/api/users") ||
-    path.startsWith("/api/admin") ||
-    path.startsWith("/api/auth/change-password");
-
-  if (isAdminSurface && path !== "/admin/login") {
+  if (requiresAdminIpAllowlist(request)) {
     const allowlist = parseAllowlist();
     if (allowlist.length > 0) {
       const ip = clientIp(request);
@@ -100,5 +137,5 @@ export function middleware(request: NextRequest) {
 }
 
 export const config = {
-  matcher: ["/((?!_next/static|_next/image|favicon.ico).*)"],
+  matcher: ["/((?!_next/static|_next/image|favicon.ico|brand/).*)"],
 };

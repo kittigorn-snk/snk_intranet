@@ -1,15 +1,20 @@
 import { cookies } from "next/headers";
-import { createHmac, randomBytes, timingSafeEqual } from "crypto";
+import { createHmac, createHash, randomBytes, timingSafeEqual } from "crypto";
 import { prisma } from "@/lib/db";
 import {
   hasPermission,
   isStaffRole,
+  permissionsForUser,
   type Permission,
 } from "@/lib/permissions";
+import { isPasswordExpired } from "@/lib/password-history";
 import { verifyPasswordSafe } from "@/lib/password";
+import { verifyTotpCode } from "@/lib/totp";
 
 const COOKIE_NAME = "snk_admin_session";
+const TWO_FA_COOKIE = "snk_2fa_pending";
 const MAX_AGE_SECONDS = 60 * 60 * 12; // 12 hours
+const TWO_FA_MAX_AGE = 5 * 60;
 const MAX_FAILED_ATTEMPTS = 5;
 const LOCK_MINUTES = 15;
 
@@ -51,11 +56,10 @@ function cookieSecure() {
   );
 }
 
-function encodeSession(user: SessionUser) {
-  const token = randomBytes(32).toString("hex");
+function encodeSession(user: SessionUser, sessionId: string) {
   const expiresAt = Date.now() + MAX_AGE_SECONDS * 1000;
   const payload = [
-    token,
+    sessionId,
     String(expiresAt),
     user.userId,
     b64url(user.username),
@@ -66,20 +70,47 @@ function encodeSession(user: SessionUser) {
   return `${payload}.${signature}`;
 }
 
-export async function createSession(user: SessionUser) {
+export async function createSession(
+  user: SessionUser,
+  meta?: { ip?: string; userAgent?: string },
+) {
+  const sessionId = randomBytes(32).toString("hex");
+  await prisma.adminSession.create({
+    data: {
+      id: sessionId,
+      userId: user.userId,
+      ip: meta?.ip?.slice(0, 80) || null,
+      userAgent: meta?.userAgent?.slice(0, 300) || null,
+    },
+  });
+
   const cookieStore = await cookies();
-  cookieStore.set(COOKIE_NAME, encodeSession(user), {
+  cookieStore.set(COOKIE_NAME, encodeSession(user, sessionId), {
     httpOnly: true,
     sameSite: "lax",
     secure: cookieSecure(),
     path: "/",
     maxAge: MAX_AGE_SECONDS,
   });
+  return sessionId;
 }
 
 export async function clearSession() {
   const cookieStore = await cookies();
+  const raw = cookieStore.get(COOKIE_NAME)?.value;
+  if (raw) {
+    const sessionId = raw.split(".")[0];
+    if (sessionId) {
+      await prisma.adminSession
+        .updateMany({
+          where: { id: sessionId, revokedAt: null },
+          data: { revokedAt: new Date() },
+        })
+        .catch(() => undefined);
+    }
+  }
   cookieStore.delete(COOKIE_NAME);
+  cookieStore.delete(TWO_FA_COOKIE);
 }
 
 export async function getSession(): Promise<SessionUser | null> {
@@ -88,14 +119,18 @@ export async function getSession(): Promise<SessionUser | null> {
   if (!raw) return null;
 
   const parts = raw.split(".");
-  // token.expiresAt.userId.usernameB64.role.sessionVersion.signature
   if (parts.length !== 7) return null;
 
-  const [token, expiresAt, userId, usernameB64, role, sessionVersion, signature] =
+  const [sessionId, expiresAt, userId, usernameB64, role, sessionVersion, signature] =
     parts;
-  const payload = [token, expiresAt, userId, usernameB64, role, sessionVersion].join(
-    ".",
-  );
+  const payload = [
+    sessionId,
+    expiresAt,
+    userId,
+    usernameB64,
+    role,
+    sessionVersion,
+  ].join(".");
   const expected = sign(payload);
 
   try {
@@ -119,12 +154,24 @@ export async function getSession(): Promise<SessionUser | null> {
   }
   if (!username) return null;
 
+  const dbSession = await prisma.adminSession.findUnique({
+    where: { id: sessionId },
+    select: { revokedAt: true, userId: true },
+  });
+  if (!dbSession || dbSession.revokedAt || dbSession.userId !== userId) {
+    return null;
+  }
+
   return {
     userId,
     username,
     role,
     sessionVersion: Number(sessionVersion) || 0,
   };
+}
+
+function accountExpired(expiresAt: Date | null | undefined) {
+  return !!expiresAt && expiresAt.getTime() <= Date.now();
 }
 
 type RequireOptions = {
@@ -151,6 +198,9 @@ export async function requireAdmin(options: RequireOptions = {}) {
       isActive: true,
       mustChangePassword: true,
       sessionVersion: true,
+      expiresAt: true,
+      passwordChangedAt: true,
+      extraPermissions: true,
     },
   });
 
@@ -162,6 +212,14 @@ export async function requireAdmin(options: RequireOptions = {}) {
     };
   }
 
+  if (accountExpired(user.expiresAt)) {
+    await clearSession();
+    return {
+      ok: false as const,
+      response: Response.json({ error: "Account expired" }, { status: 403 }),
+    };
+  }
+
   if (user.sessionVersion !== session.sessionVersion) {
     await clearSession();
     return {
@@ -170,7 +228,10 @@ export async function requireAdmin(options: RequireOptions = {}) {
     };
   }
 
-  if (user.mustChangePassword && !options.allowPasswordChangePending) {
+  const passwordExpired = isPasswordExpired(user.passwordChangedAt);
+  const mustChange = user.mustChangePassword || passwordExpired;
+
+  if (mustChange && !options.allowPasswordChangePending) {
     return {
       ok: false as const,
       response: Response.json(
@@ -180,7 +241,13 @@ export async function requireAdmin(options: RequireOptions = {}) {
     };
   }
 
-  if (options.permission && !hasPermission(user.role, options.permission)) {
+  if (
+    options.permission &&
+    !hasPermission(
+      { role: user.role, extraPermissions: user.extraPermissions },
+      options.permission,
+    )
+  ) {
     return {
       ok: false as const,
       response: Response.json({ error: "Forbidden" }, { status: 403 }),
@@ -195,6 +262,8 @@ export async function requireAdmin(options: RequireOptions = {}) {
       role: user.role,
       sessionVersion: user.sessionVersion,
     } satisfies SessionUser,
+    mustChangePassword: mustChange,
+    permissions: permissionsForUser(user),
   };
 }
 
@@ -203,18 +272,25 @@ export async function isAdmin() {
   if (!session) return false;
   const user = await prisma.user.findUnique({
     where: { id: session.userId },
-    select: { isActive: true, role: true, sessionVersion: true },
+    select: {
+      isActive: true,
+      role: true,
+      sessionVersion: true,
+      expiresAt: true,
+    },
   });
   return (
     !!user &&
     user.isActive &&
     isStaffRole(user.role) &&
-    user.sessionVersion === session.sessionVersion
+    user.sessionVersion === session.sessionVersion &&
+    !accountExpired(user.expiresAt)
   );
 }
 
 export type AuthResult =
-  | { ok: true; user: SessionUser }
+  | { ok: true; user: SessionUser; needs2fa?: false }
+  | { ok: true; needs2fa: true; pendingToken: string }
   | { ok: false; error: string; status: number };
 
 export async function authenticateUser(
@@ -277,6 +353,94 @@ export async function authenticateUser(
     };
   }
 
+  if (accountExpired(user.expiresAt)) {
+    return {
+      ok: false,
+      error: "This account has expired. Contact a superadmin.",
+      status: 403,
+    };
+  }
+
+  if (user.totpEnabled && user.totpSecret) {
+    const pendingToken = await createTwoFactorPending(user.id);
+    return { ok: true, needs2fa: true, pendingToken };
+  }
+
+  await prisma.user.update({
+    where: { id: user.id },
+    data: {
+      failedLoginAttempts: 0,
+      lockedUntil: null,
+      lastLoginAt: new Date(),
+    },
+  });
+
+  return {
+    ok: true,
+    user: {
+      userId: user.id,
+      username: user.username,
+      role: user.role,
+      sessionVersion: user.sessionVersion,
+    },
+  };
+}
+
+export async function createTwoFactorPending(userId: string) {
+  const token = randomBytes(24).toString("hex");
+  const expiresAt = Date.now() + TWO_FA_MAX_AGE * 1000;
+  const payload = `${token}.${userId}.${expiresAt}`;
+  const value = `${payload}.${sign(payload)}`;
+  const cookieStore = await cookies();
+  cookieStore.set(TWO_FA_COOKIE, value, {
+    httpOnly: true,
+    sameSite: "lax",
+    secure: cookieSecure(),
+    path: "/",
+    maxAge: TWO_FA_MAX_AGE,
+  });
+  return token;
+}
+
+export async function completeTwoFactorLogin(code: string): Promise<AuthResult> {
+  const cookieStore = await cookies();
+  const raw = cookieStore.get(TWO_FA_COOKIE)?.value;
+  if (!raw) {
+    return { ok: false, error: "2FA session expired. Sign in again.", status: 401 };
+  }
+
+  const parts = raw.split(".");
+  if (parts.length !== 4) {
+    return { ok: false, error: "Invalid 2FA session", status: 401 };
+  }
+  const [token, userId, expiresAt, signature] = parts;
+  const payload = `${token}.${userId}.${expiresAt}`;
+  try {
+    if (
+      !timingSafeEqual(Buffer.from(signature), Buffer.from(sign(payload)))
+    ) {
+      return { ok: false, error: "Invalid 2FA session", status: 401 };
+    }
+  } catch {
+    return { ok: false, error: "Invalid 2FA session", status: 401 };
+  }
+
+  if (Number(expiresAt) < Date.now()) {
+    cookieStore.delete(TWO_FA_COOKIE);
+    return { ok: false, error: "2FA session expired. Sign in again.", status: 401 };
+  }
+
+  const user = await prisma.user.findUnique({ where: { id: userId } });
+  if (!user || !user.isActive || !user.totpEnabled || !user.totpSecret) {
+    return { ok: false, error: "Unauthorized", status: 401 };
+  }
+
+  if (!verifyTotpCode(user.totpSecret, code)) {
+    return { ok: false, error: "Invalid authentication code", status: 401 };
+  }
+
+  cookieStore.delete(TWO_FA_COOKIE);
+
   await prisma.user.update({
     where: { id: user.id },
     data: {
@@ -302,4 +466,33 @@ export async function bumpSessionVersion(userId: string) {
     where: { id: userId },
     data: { sessionVersion: { increment: 1 } },
   });
+}
+
+export async function revokeAllSessions(userId: string) {
+  await prisma.$transaction([
+    prisma.user.update({
+      where: { id: userId },
+      data: { sessionVersion: { increment: 1 } },
+    }),
+    prisma.adminSession.updateMany({
+      where: { userId, revokedAt: null },
+      data: { revokedAt: new Date() },
+    }),
+  ]);
+}
+
+export async function revokeSession(sessionId: string, userId: string) {
+  await prisma.adminSession.updateMany({
+    where: { id: sessionId, userId, revokedAt: null },
+    data: { revokedAt: new Date() },
+  });
+}
+
+export function hashInviteToken(token: string) {
+  return createHash("sha256").update(token).digest("hex");
+}
+
+export function createInviteToken() {
+  const token = randomBytes(32).toString("hex");
+  return { token, tokenHash: hashInviteToken(token) };
 }

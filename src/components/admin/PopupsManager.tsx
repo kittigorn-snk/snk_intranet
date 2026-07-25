@@ -8,7 +8,7 @@ import { EmptyState } from "@/components/ui/EmptyState";
 import { Input, Label, Textarea } from "@/components/ui/Input";
 import { Modal } from "@/components/ui/Modal";
 import { PageHeader } from "@/components/ui/PageHeader";
-import { toDateTimeLocalValue } from "@/lib/popups";
+import { toDateTimeLocalValue } from "@/lib/popup-utils";
 import { formatDate } from "@/lib/validators";
 
 export type PopupItem = {

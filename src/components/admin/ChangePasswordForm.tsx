@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/Button";
 import { Label } from "@/components/ui/Input";
 import { PasswordInput } from "@/components/ui/PasswordInput";
 import { PageHeader } from "@/components/ui/PageHeader";
+import { TotpSetupForm } from "@/components/admin/TotpSetupForm";
 
 export function ChangePasswordForm({ forced }: { forced?: boolean }) {
   const { t } = useLocale();
@@ -99,6 +100,7 @@ export function ChangePasswordForm({ forced }: { forced?: boolean }) {
           {loading ? t.common.saving : t.common.updatePassword}
         </Button>
       </form>
+      {!forced ? <TotpSetupForm /> : null}
     </div>
   );
 }

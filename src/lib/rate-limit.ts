@@ -5,41 +5,41 @@ type Bucket = {
 
 const buckets = new Map<string, Bucket>();
 
-/**
- * Simple in-memory IP rate limiter (single Node process).
- * Suitable for a small intranet deployment.
- */
 export function checkRateLimit(
   key: string,
-  {
-    limit = 20,
-    windowMs = 15 * 60 * 1000,
-  }: { limit?: number; windowMs?: number } = {},
+  options: { limit: number; windowMs: number },
 ) {
   const now = Date.now();
-  const current = buckets.get(key);
+  const existing = buckets.get(key);
 
-  if (!current || current.resetAt <= now) {
-    buckets.set(key, { count: 1, resetAt: now + windowMs });
-    return { allowed: true as const, remaining: limit - 1, retryAfterSec: 0 };
+  if (!existing || existing.resetAt <= now) {
+    buckets.set(key, { count: 1, resetAt: now + options.windowMs });
+    return { allowed: true as const, remaining: options.limit - 1, retryAfterSec: 0 };
   }
 
-  if (current.count >= limit) {
-    const retryAfterSec = Math.max(1, Math.ceil((current.resetAt - now) / 1000));
-    return { allowed: false as const, remaining: 0, retryAfterSec };
+  if (existing.count >= options.limit) {
+    return {
+      allowed: false as const,
+      remaining: 0,
+      retryAfterSec: Math.max(1, Math.ceil((existing.resetAt - now) / 1000)),
+    };
   }
 
-  current.count += 1;
+  existing.count += 1;
+  buckets.set(key, existing);
   return {
     allowed: true as const,
-    remaining: Math.max(0, limit - current.count),
+    remaining: options.limit - existing.count,
     retryAfterSec: 0,
   };
 }
 
 /**
- * Prefer real peer headers from a trusted reverse proxy only.
- * Set TRUST_PROXY=true when nginx/Caddy overwrites X-Forwarded-For.
+ * Resolve client IP for allowlists / rate limits.
+ *
+ * Only trust X-Forwarded-For / X-Real-IP / CF-Connecting-IP when
+ * TRUST_PROXY=true (deployment behind nginx/Caddy that overwrites them).
+ * Otherwise never trust client-supplied headers (spoofable).
  */
 export function getClientIp(request: Request) {
   const trustProxy = process.env.TRUST_PROXY === "true";
@@ -47,16 +47,17 @@ export function getClientIp(request: Request) {
   if (trustProxy) {
     const forwarded = request.headers.get("x-forwarded-for");
     if (forwarded) {
-      // Right-most / first depending on proxy; use first hop set by trusted proxy.
       return forwarded.split(",")[0]?.trim() || "unknown";
     }
-    const realIp = request.headers.get("x-real-ip");
-    if (realIp) return realIp.trim();
+    const realIp = request.headers.get("x-real-ip")?.trim();
+    if (realIp) return realIp;
+    const cfIp = request.headers.get("cf-connecting-ip")?.trim();
+    if (cfIp) return cfIp;
   }
 
-  return (
-    request.headers.get("x-real-ip")?.trim() ||
-    request.headers.get("cf-connecting-ip")?.trim() ||
-    "unknown"
-  );
+  // Platform-provided IP when available (e.g. some Next runtimes).
+  const platformIp = (request as Request & { ip?: string }).ip?.trim();
+  if (platformIp) return platformIp;
+
+  return "unknown";
 }

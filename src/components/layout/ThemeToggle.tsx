@@ -1,8 +1,8 @@
 "use client";
 
-import { useTheme } from "next-themes";
 import { useEffect, useState } from "react";
 import { useLocale } from "@/components/i18n/LocaleProvider";
+import { useTheme } from "@/components/layout/ThemeProvider";
 import { Button } from "@/components/ui/Button";
 
 export function ThemeToggle() {

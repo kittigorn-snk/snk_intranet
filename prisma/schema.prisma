@@ -13,12 +13,20 @@ model User {
   passwordHash         String    @db.VarChar(255)
   displayName          String?   @db.VarChar(100)
   role                 String    @default("admin") @db.VarChar(20)
+  department           String?   @db.VarChar(100)
   isActive             Boolean   @default(true)
   mustChangePassword   Boolean   @default(true)
   failedLoginAttempts  Int       @default(0)
   lockedUntil          DateTime?
   lastLoginAt          DateTime?
+  lastLoginIp          String?   @db.VarChar(80)
   sessionVersion       Int       @default(0)
+  expiresAt            DateTime?
+  passwordChangedAt    DateTime?
+  totpSecret           String?   @db.VarChar(255)
+  totpEnabled          Boolean   @default(false)
+  /// JSON string array of extra Permission values granted beyond role defaults
+  extraPermissions     String?   @db.Text
   email                String?   @db.VarChar(150)
   telegramChatId       String?   @db.VarChar(50)
   notifyEmail          Boolean   @default(false)
@@ -27,6 +35,78 @@ model User {
   notifyDigest         Boolean   @default(false)
   createdAt            DateTime  @default(now())
   updatedAt            DateTime  @updatedAt
+}
+
+model AdminInvite {
+  id                String    @id @default(cuid())
+  email             String    @db.VarChar(150)
+  username          String    @db.VarChar(50)
+  displayName       String?   @db.VarChar(100)
+  role              String    @default("admin") @db.VarChar(20)
+  department        String?   @db.VarChar(100)
+  accountExpiresAt  DateTime?
+  extraPermissions  String?   @db.Text
+  tokenHash         String    @unique @db.VarChar(64)
+  expiresAt         DateTime
+  invitedById       String?   @db.VarChar(100)
+  invitedByName     String?   @db.VarChar(100)
+  usedAt            DateTime?
+  createdAt         DateTime  @default(now())
+
+  @@index([email])
+}
+
+model PasswordHistory {
+  id           String   @id @default(cuid())
+  userId       String
+  passwordHash String   @db.VarChar(255)
+  createdAt    DateTime @default(now())
+
+  @@index([userId, createdAt])
+}
+
+model AdminGroup {
+  id          String            @id @default(cuid())
+  name        String            @unique @db.VarChar(100)
+  description String?           @db.VarChar(300)
+  createdAt   DateTime          @default(now())
+  updatedAt   DateTime          @updatedAt
+  members     AdminGroupMember[]
+}
+
+model AdminGroupMember {
+  id        String     @id @default(cuid())
+  groupId   String
+  group     AdminGroup @relation(fields: [groupId], references: [id], onDelete: Cascade)
+  userId    String
+  createdAt DateTime   @default(now())
+
+  @@unique([groupId, userId])
+  @@index([userId])
+}
+
+model AdminSession {
+  id         String    @id @db.VarChar(64)
+  userId     String
+  ip         String?   @db.VarChar(80)
+  userAgent  String?   @db.VarChar(300)
+  createdAt  DateTime  @default(now())
+  lastSeenAt DateTime  @default(now())
+  revokedAt  DateTime?
+
+  @@index([userId])
+}
+
+model UserSsoIdentity {
+  id         String   @id @default(cuid())
+  userId     String
+  provider   String   @db.VarChar(40)
+  externalId String   @db.VarChar(200)
+  email      String?  @db.VarChar(150)
+  createdAt  DateTime @default(now())
+
+  @@unique([provider, externalId])
+  @@index([userId])
 }
 
 model AuditLog {

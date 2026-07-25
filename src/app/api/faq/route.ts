@@ -3,7 +3,7 @@ import { prisma } from "@/lib/db";
 import { isNonEmptyString, isOptionalString, parseBoolean } from "@/lib/validators";
 
 export async function GET() {
-  const auth = await requireAdmin();
+  const auth = await requireAdmin({ permission: "content.faq" });
   const items = await prisma.faqItem.findMany({
     where: auth.ok ? undefined : { isPublished: true },
     orderBy: [{ sortOrder: "asc" }, { createdAt: "asc" }],

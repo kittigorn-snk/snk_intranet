@@ -14,3 +14,14 @@ GRANT SELECT, INSERT, UPDATE, DELETE,
   TO 'snk_app'@'localhost';
 
 FLUSH PRIVILEGES;
+
+-- IMPORTANT: If the MariaDB/MySQL server defaults client charset to tis620
+-- (common on Thai Windows installs), Prisma will fail reading Thai text with:
+--   Conversion failed: Couldn't convert data to UTF-8
+-- Prefer setting in my.ini / my.cnf:
+--   [client]
+--   default-character-set=utf8mb4
+--   [mysqld]
+--   character-set-server=utf8mb4
+--   collation-server=utf8mb4_unicode_ci
+-- The app also runs SET NAMES utf8mb4 on each query as a safeguard.

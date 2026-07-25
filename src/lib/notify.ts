@@ -275,6 +275,48 @@ export async function notifyAdminLogin(params: {
   });
 }
 
+/** Notify superadmins about user administration events. */
+export async function notifySuperadminsUserEvent(alert: AdminAlert) {
+  const admins = await prisma.user.findMany({
+    where: {
+      isActive: true,
+      role: "superadmin",
+      OR: [{ notifyEmail: true }, { notifyTelegram: true }],
+    },
+    select: {
+      username: true,
+      email: true,
+      telegramChatId: true,
+      notifyEmail: true,
+      notifyTelegram: true,
+    },
+  });
+
+  await Promise.allSettled(
+    admins.map((admin) => notifyUserChannels(admin, alert)),
+  );
+}
+
+export async function sendInviteEmail(params: {
+  to: string;
+  username: string;
+  inviteUrl: string;
+  invitedBy: string;
+}) {
+  const subject = "[SNK Intranet] คำเชิญเป็นผู้ดูแลระบบ";
+  const text = [
+    "คุณได้รับคำเชิญให้เป็นผู้ดูแลระบบ SNK Intranet",
+    "",
+    `ชื่อผู้ใช้: ${params.username}`,
+    `เชิญโดย: ${params.invitedBy}`,
+    "",
+    "เปิดลิงก์นี้เพื่อตั้งรหัสผ่าน (หมดอายุตามที่กำหนด):",
+    params.inviteUrl,
+  ].join("\n");
+
+  return sendEmail(params.to, subject, text);
+}
+
 export async function sendTestNotification(userId: string) {
   const user = await prisma.user.findUnique({ where: { id: userId } });
   if (!user || !user.isActive) {

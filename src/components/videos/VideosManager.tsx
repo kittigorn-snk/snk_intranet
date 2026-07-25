@@ -8,6 +8,7 @@ import { EmptyState } from "@/components/ui/EmptyState";
 import { Input, Label, Textarea } from "@/components/ui/Input";
 import { Modal } from "@/components/ui/Modal";
 import { PageHeader } from "@/components/ui/PageHeader";
+import { isSafeHttpUrl } from "@/lib/safe-url";
 
 export type VideoItem = {
   id: string;
@@ -151,11 +152,17 @@ export function VideosManager({
                         </p>
                       ) : null}
                       <div className="mt-4 flex flex-wrap gap-2">
-                        <a href={video.videoUrl} target="_blank" rel="noopener noreferrer">
-                          <Button type="button" variant="secondary">
-                            {t.common.openLink}
-                          </Button>
-                        </a>
+                        {isSafeHttpUrl(video.videoUrl) ? (
+                          <a
+                            href={video.videoUrl}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                          >
+                            <Button type="button" variant="secondary">
+                              {t.common.openLink}
+                            </Button>
+                          </a>
+                        ) : null}
                         {isAdmin ? (
                           <>
                             <Button

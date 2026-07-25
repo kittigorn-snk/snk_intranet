@@ -56,7 +56,7 @@ export async function GET(request: Request) {
     return Response.json(popup);
   }
 
-  const auth = await requireAdmin();
+  const auth = await requireAdmin({ permission: "content.popups" });
   if (!auth.ok) return auth.response;
 
   const items = await prisma.popup.findMany({

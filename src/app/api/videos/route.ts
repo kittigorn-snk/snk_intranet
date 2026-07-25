@@ -1,5 +1,6 @@
 import { prisma } from "@/lib/db";
 import { requireAdmin } from "@/lib/auth";
+import { isSafeHttpUrl } from "@/lib/safe-url";
 import { isNonEmptyString, isOptionalString, toEmbedUrl } from "@/lib/validators";
 
 export async function GET() {
@@ -7,6 +8,17 @@ export async function GET() {
     orderBy: [{ software: "asc" }, { title: "asc" }],
   });
   return Response.json(videos);
+}
+
+function validateVideoUrl(raw: string) {
+  const videoUrl = raw.trim();
+  if (!isSafeHttpUrl(videoUrl)) {
+    return {
+      error:
+        "Video URL must be a public http(s) link (javascript:/data:/private hosts are blocked)",
+    } as const;
+  }
+  return { videoUrl } as const;
 }
 
 export async function POST(request: Request) {
@@ -23,7 +35,12 @@ export async function POST(request: Request) {
     return Response.json({ error: "Invalid payload" }, { status: 400 });
   }
 
-  const videoUrl = body.videoUrl.trim();
+  const checked = validateVideoUrl(body.videoUrl);
+  if ("error" in checked) {
+    return Response.json({ error: checked.error }, { status: 400 });
+  }
+  const { videoUrl } = checked;
+
   const video = await prisma.videoTutorial.create({
     data: {
       title: body.title.trim(),
@@ -52,7 +69,11 @@ export async function PUT(request: Request) {
     return Response.json({ error: "Invalid payload" }, { status: 400 });
   }
 
-  const videoUrl = body.videoUrl.trim();
+  const checked = validateVideoUrl(body.videoUrl);
+  if ("error" in checked) {
+    return Response.json({ error: checked.error }, { status: 400 });
+  }
+  const { videoUrl } = checked;
 
   try {
     const video = await prisma.videoTutorial.update({

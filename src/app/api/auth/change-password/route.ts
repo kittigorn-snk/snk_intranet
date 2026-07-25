@@ -1,7 +1,8 @@
-import { bumpSessionVersion, createSession, requireAdmin } from "@/lib/auth";
+import { createSession, requireAdmin } from "@/lib/auth";
 import { writeAuditLog } from "@/lib/audit";
 import { prisma } from "@/lib/db";
-import { hashPassword, verifyPassword } from "@/lib/password";
+import { verifyPassword } from "@/lib/password";
+import { hashAndPreparePasswordUpdate } from "@/lib/password-history";
 import { validatePasswordStrength } from "@/lib/password-policy";
 import { getClientIp } from "@/lib/rate-limit";
 import { isNonEmptyString } from "@/lib/validators";
@@ -36,22 +37,18 @@ export async function POST(request: Request) {
     return Response.json({ error: "Current password is incorrect" }, { status: 400 });
   }
 
-  if (currentPassword === newPassword) {
-    return Response.json(
-      { error: "New password must be different from the current password" },
-      { status: 400 },
-    );
+  const prepared = await hashAndPreparePasswordUpdate(
+    user.id,
+    newPassword,
+    user.passwordHash,
+  );
+  if ("error" in prepared && prepared.error) {
+    return Response.json({ error: prepared.error }, { status: 400 });
   }
 
   await prisma.user.update({
     where: { id: user.id },
-    data: {
-      passwordHash: await hashPassword(newPassword),
-      mustChangePassword: false,
-      failedLoginAttempts: 0,
-      lockedUntil: null,
-      sessionVersion: { increment: 1 },
-    },
+    data: prepared.data!,
   });
 
   const refreshed = await prisma.user.findUnique({
@@ -60,14 +57,18 @@ export async function POST(request: Request) {
   });
 
   if (refreshed) {
-    await createSession({
-      userId: user.id,
-      username: refreshed.username,
-      role: refreshed.role,
-      sessionVersion: refreshed.sessionVersion,
-    });
-  } else {
-    await bumpSessionVersion(user.id);
+    await createSession(
+      {
+        userId: user.id,
+        username: refreshed.username,
+        role: refreshed.role,
+        sessionVersion: refreshed.sessionVersion,
+      },
+      {
+        ip: getClientIp(request),
+        userAgent: request.headers.get("user-agent") || undefined,
+      },
+    );
   }
 
   void writeAuditLog({

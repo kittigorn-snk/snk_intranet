@@ -19,11 +19,14 @@ export default async function AdminUsersPage() {
       username: true,
       displayName: true,
       role: true,
+      department: true,
       isActive: true,
       mustChangePassword: true,
       failedLoginAttempts: true,
       lockedUntil: true,
       lastLoginAt: true,
+      expiresAt: true,
+      totpEnabled: true,
       createdAt: true,
     },
   });
@@ -31,10 +34,12 @@ export default async function AdminUsersPage() {
   return (
     <UsersManager
       currentUserId={session.userId}
+      actorRole={auth.session.role}
       users={users.map((user) => ({
         ...user,
         lockedUntil: user.lockedUntil?.toISOString() || null,
         lastLoginAt: user.lastLoginAt?.toISOString() || null,
+        expiresAt: user.expiresAt?.toISOString() || null,
         createdAt: user.createdAt.toISOString(),
       }))}
     />

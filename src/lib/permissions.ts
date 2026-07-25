@@ -25,7 +25,7 @@ export type Permission =
   | "notify.settings"
   | "account.self";
 
-const ALL: Permission[] = [
+export const ALL_PERMISSIONS: Permission[] = [
   "users.manage",
   "audit.read",
   "content.links",
@@ -44,8 +44,8 @@ const ALL: Permission[] = [
 ];
 
 const ROLE_PERMISSIONS: Record<StaffRole, Permission[]> = {
-  superadmin: ALL,
-  admin: ALL,
+  superadmin: ALL_PERMISSIONS,
+  admin: ALL_PERMISSIONS,
   it: [
     "content.links",
     "content.documents",
@@ -79,12 +79,47 @@ export function isStaffRole(role: string): role is StaffRole {
   return (STAFF_ROLES as readonly string[]).includes(role);
 }
 
-export function hasPermission(role: string, permission: Permission) {
-  if (!isStaffRole(role)) return false;
-  return ROLE_PERMISSIONS[role].includes(permission);
+export function isPermission(value: string): value is Permission {
+  return (ALL_PERMISSIONS as readonly string[]).includes(value);
+}
+
+export function parseExtraPermissions(raw: string | null | undefined): Permission[] {
+  if (!raw) return [];
+  try {
+    const parsed = JSON.parse(raw) as unknown;
+    if (!Array.isArray(parsed)) return [];
+    return parsed.filter((p): p is Permission => typeof p === "string" && isPermission(p));
+  } catch {
+    return [];
+  }
+}
+
+export function serializeExtraPermissions(perms: Permission[]) {
+  const unique = [...new Set(perms.filter(isPermission))];
+  return unique.length ? JSON.stringify(unique) : null;
 }
 
 export function permissionsForRole(role: string): Permission[] {
   if (!isStaffRole(role)) return [];
   return ROLE_PERMISSIONS[role];
+}
+
+export function permissionsForUser(user: {
+  role: string;
+  extraPermissions?: string | null;
+}): Permission[] {
+  const base = permissionsForRole(user.role);
+  const extra = parseExtraPermissions(user.extraPermissions);
+  return [...new Set([...base, ...extra])];
+}
+
+export function hasPermission(
+  roleOrUser: string | { role: string; extraPermissions?: string | null },
+  permission: Permission,
+) {
+  if (typeof roleOrUser === "string") {
+    if (!isStaffRole(roleOrUser)) return false;
+    return ROLE_PERMISSIONS[roleOrUser].includes(permission);
+  }
+  return permissionsForUser(roleOrUser).includes(permission);
 }

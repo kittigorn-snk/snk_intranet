@@ -5,6 +5,7 @@ import { usePathname } from "next/navigation";
 import { useLocale } from "@/components/i18n/LocaleProvider";
 import { Button } from "@/components/ui/Button";
 import type { Permission } from "@/lib/permissions";
+import { BrandLogo } from "./BrandLogo";
 
 function navClass(active: boolean) {
   return `block rounded-md px-3 py-2.5 text-sm font-medium transition ${
@@ -51,6 +52,12 @@ export function Sidebar({
     can("users.manage")
       ? { href: "/admin/users", label: t.nav.adminUsers }
       : null,
+    can("users.manage")
+      ? { href: "/admin/users/new", label: t.nav.addAdminUser }
+      : null,
+    can("users.manage")
+      ? { href: "/admin/groups", label: t.nav.adminGroups }
+      : null,
     can("content.popups")
       ? { href: "/admin/popups", label: t.nav.popups }
       : null,
@@ -79,17 +86,8 @@ export function Sidebar({
           open ? "translate-x-0" : "-translate-x-full"
         }`}
       >
-        <div className="border-b border-[var(--sidebar-border)] px-5 py-6">
-          <p className="text-xs font-semibold uppercase tracking-[0.18em] text-[var(--brand-accent)]">
-            {t.brandTag}
-          </p>
-          <Link
-            href="/"
-            onClick={onClose}
-            className="mt-2 block font-[family-name:var(--font-display)] text-2xl font-semibold tracking-tight text-[var(--sidebar-text-strong)]"
-          >
-            {t.brandName}
-          </Link>
+        <div className="border-b border-[var(--sidebar-border)] px-5 py-4">
+          <BrandLogo onNavigate={onClose} />
         </div>
 
         <nav className="flex-1 space-y-1 px-3 py-4">
@@ -116,7 +114,17 @@ export function Sidebar({
                 {t.nav.administration}
               </p>
               {adminNav.map((item) => {
-                const active = pathname.startsWith(item.href);
+                const longerMatch = adminNav.some(
+                  (other) =>
+                    other.href !== item.href &&
+                    other.href.startsWith(`${item.href}/`) &&
+                    (pathname === other.href ||
+                      pathname.startsWith(`${other.href}/`)),
+                );
+                const active =
+                  !longerMatch &&
+                  (pathname === item.href ||
+                    pathname.startsWith(`${item.href}/`));
                 return (
                   <Link
                     key={item.href}

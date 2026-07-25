@@ -6,6 +6,15 @@ import { isNonEmptyString } from "@/lib/validators";
 import { prisma } from "@/lib/db";
 import { notifyAdminLogin } from "@/lib/notify";
 import { getPendingRequestCounts } from "@/lib/pending";
+import { isPasswordExpired } from "@/lib/password-history";
+import { isSsoEnabled, ssoProviderLabel } from "@/lib/sso";
+
+export async function GET() {
+  return Response.json({
+    ssoEnabled: isSsoEnabled(),
+    ssoLabel: ssoProviderLabel(),
+  });
+}
 
 export async function POST(request: Request) {
   const ip = getClientIp(request);
@@ -44,12 +53,25 @@ export async function POST(request: Request) {
     return Response.json({ error: result.error }, { status: result.status });
   }
 
-  await createSession(result.user);
+  if (result.needs2fa) {
+    return Response.json({ ok: true, needs2fa: true });
+  }
+
+  const ua = request.headers.get("user-agent") || undefined;
+  await createSession(result.user, { ip, userAgent: ua });
+
+  await prisma.user.update({
+    where: { id: result.user.userId },
+    data: { lastLoginIp: ip.slice(0, 80) },
+  });
 
   const dbUser = await prisma.user.findUnique({
     where: { id: result.user.userId },
-    select: { mustChangePassword: true },
+    select: { mustChangePassword: true, passwordChangedAt: true },
   });
+
+  const mustChangePassword =
+    !!dbUser?.mustChangePassword || isPasswordExpired(dbUser?.passwordChangedAt);
 
   const pending = await getPendingRequestCounts();
 
@@ -73,7 +95,7 @@ export async function POST(request: Request) {
     user: {
       username: result.user.username,
       role: result.user.role,
-      mustChangePassword: !!dbUser?.mustChangePassword,
+      mustChangePassword,
     },
     pending,
   });

@@ -5,7 +5,9 @@ import { AppShell } from "@/components/layout/AppShell";
 import { ThemeProvider } from "@/components/layout/ThemeProvider";
 import { clearSession, getSession } from "@/lib/auth";
 import { prisma } from "@/lib/db";
-import { isStaffRole, permissionsForRole } from "@/lib/permissions";
+import { isStaffRole, permissionsForUser } from "@/lib/permissions";
+import { isPasswordExpired } from "@/lib/password-history";
+import { themeInitScript } from "@/lib/theme-script";
 import "./globals.css";
 
 const sourceSans = Source_Sans_3({
@@ -31,16 +33,19 @@ export default async function RootLayout({
   const session = await getSession();
   let mustChangePassword = false;
   let activeSession = session;
-  let permissions: ReturnType<typeof permissionsForRole> = [];
+  let permissions: ReturnType<typeof permissionsForUser> = [];
 
   if (session) {
     const user = await prisma.user.findUnique({
       where: { id: session.userId },
       select: {
         mustChangePassword: true,
+        passwordChangedAt: true,
         isActive: true,
         role: true,
         sessionVersion: true,
+        expiresAt: true,
+        extraPermissions: true,
       },
     });
 
@@ -48,13 +53,15 @@ export default async function RootLayout({
       !user ||
       !user.isActive ||
       !isStaffRole(user.role) ||
-      user.sessionVersion !== session.sessionVersion
+      user.sessionVersion !== session.sessionVersion ||
+      (!!user.expiresAt && user.expiresAt.getTime() <= Date.now())
     ) {
       await clearSession();
       activeSession = null;
     } else {
-      mustChangePassword = !!user.mustChangePassword;
-      permissions = permissionsForRole(user.role);
+      mustChangePassword =
+        !!user.mustChangePassword || isPasswordExpired(user.passwordChangedAt);
+      permissions = permissionsForUser(user);
       activeSession = {
         ...session,
         role: user.role,
@@ -65,6 +72,9 @@ export default async function RootLayout({
 
   return (
     <html lang="th" suppressHydrationWarning className="h-full">
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: themeInitScript }} />
+      </head>
       <body
         className={`${sourceSans.variable} ${sourceSerif.variable} min-h-full antialiased`}
       >
