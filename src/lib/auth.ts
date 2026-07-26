@@ -7,6 +7,10 @@ import {
   permissionsForUser,
   type Permission,
 } from "@/lib/permissions";
+import {
+  getAdminLoginMode,
+  isPrivilegedAdminRole,
+} from "@/lib/auth-settings";
 import { isPasswordExpired } from "@/lib/password-history";
 import { verifyPasswordSafe } from "@/lib/password";
 import { verifyTotpCode } from "@/lib/totp";
@@ -289,7 +293,13 @@ export async function isAdmin() {
 }
 
 export type AuthResult =
-  | { ok: true; user: SessionUser; needs2fa?: false }
+  | {
+      ok: true;
+      user: SessionUser;
+      needs2fa?: false;
+      /** Admin login mode requires OTP but user has not enrolled yet */
+      mustSetup2fa?: boolean;
+    }
   | { ok: true; needs2fa: true; pendingToken: string }
   | { ok: false; error: string; status: number };
 
@@ -361,7 +371,16 @@ export async function authenticateUser(
     };
   }
 
-  if (user.totpEnabled && user.totpSecret) {
+  const loginMode = await getAdminLoginMode();
+  const privileged = isPrivilegedAdminRole(user.role);
+  const hasTotp = !!(user.totpEnabled && user.totpSecret);
+
+  // Org setting: password-only for admin/superadmin (skip OTP even if enrolled).
+  // Other roles keep personal TOTP when enabled.
+  const requireOtp =
+    privileged ? loginMode === "password_2fa" : hasTotp;
+
+  if (requireOtp && hasTotp) {
     const pendingToken = await createTwoFactorPending(user.id);
     return { ok: true, needs2fa: true, pendingToken };
   }
@@ -383,6 +402,7 @@ export async function authenticateUser(
       role: user.role,
       sessionVersion: user.sessionVersion,
     },
+    mustSetup2fa: requireOtp && !hasTotp,
   };
 }
 

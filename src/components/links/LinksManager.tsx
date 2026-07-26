@@ -108,6 +108,17 @@ export function LinksManager({
     if (res.ok) router.refresh();
   }
 
+  async function moveLink(id: string, direction: "up" | "down") {
+    setLoading(true);
+    const res = await fetch("/api/links/reorder", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ id, direction }),
+    });
+    setLoading(false);
+    if (res.ok) router.refresh();
+  }
+
   return (
     <div>
       <PageHeader
@@ -135,7 +146,7 @@ export function LinksManager({
                 {category}
               </h2>
               <ul className="divide-y divide-[var(--border)] rounded-lg border border-[var(--border)] bg-[var(--surface)]">
-                {items.map((link) => (
+                {items.map((link, index) => (
                   <li
                     key={link.id}
                     className="flex flex-col gap-3 px-4 py-4 sm:flex-row sm:items-center sm:justify-between"
@@ -156,7 +167,25 @@ export function LinksManager({
                       ) : null}
                     </div>
                     {isAdmin ? (
-                      <div className="flex gap-2">
+                      <div className="flex flex-wrap gap-2">
+                        <Button
+                          type="button"
+                          variant="secondary"
+                          disabled={loading || index === 0}
+                          aria-label={t.links.moveUp}
+                          onClick={() => moveLink(link.id, "up")}
+                        >
+                          ↑
+                        </Button>
+                        <Button
+                          type="button"
+                          variant="secondary"
+                          disabled={loading || index === items.length - 1}
+                          aria-label={t.links.moveDown}
+                          onClick={() => moveLink(link.id, "down")}
+                        >
+                          ↓
+                        </Button>
                         <Button type="button" variant="secondary" onClick={() => openEdit(link)}>
                           {t.common.edit}
                         </Button>

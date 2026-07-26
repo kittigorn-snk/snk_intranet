@@ -29,8 +29,14 @@ export default function AdminLoginPage() {
       })
       .catch(() => undefined);
 
-    const err = new URLSearchParams(window.location.search).get("error");
+    const params = new URLSearchParams(window.location.search);
+    const err = params.get("error");
     if (err) setError(`SSO error: ${err}`);
+    if (params.get("needs2fa") === "1") {
+      setNeeds2fa(true);
+      // Drop query so refresh does not re-trigger the banner state alone.
+      window.history.replaceState({}, "", "/admin/login");
+    }
   }, []);
 
   async function onSubmit(e: FormEvent) {
@@ -51,7 +57,11 @@ export default function AdminLoginPage() {
         return;
       }
       const data = await res.json().catch(() => ({}));
-      router.push(data?.user?.mustChangePassword ? "/admin/account" : "/");
+      router.push(
+        data?.user?.mustChangePassword || data?.user?.mustSetup2fa
+          ? "/admin/account"
+          : "/",
+      );
       router.refresh();
       return;
     }
@@ -75,7 +85,11 @@ export default function AdminLoginPage() {
       return;
     }
 
-    router.push(data?.user?.mustChangePassword ? "/admin/account" : "/");
+    router.push(
+      data?.user?.mustChangePassword || data?.user?.mustSetup2fa
+        ? "/admin/account"
+        : "/",
+    );
     router.refresh();
   }
 

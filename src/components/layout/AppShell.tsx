@@ -13,6 +13,7 @@ export function AppShell({
   adminRole,
   permissions = [],
   mustChangePassword = false,
+  mustSetup2fa = false,
   children,
 }: {
   isAdmin: boolean;
@@ -20,6 +21,7 @@ export function AppShell({
   adminRole?: string | null;
   permissions?: Permission[];
   mustChangePassword?: boolean;
+  mustSetup2fa?: boolean;
   children: React.ReactNode;
 }) {
   const [open, setOpen] = useState(false);
@@ -38,7 +40,10 @@ export function AppShell({
         <Topbar onMenuClick={() => setOpen(true)} />
         <main className="flex-1 px-4 py-6 md:px-8 md:py-8">
           {isAdmin ? (
-            <PasswordChangeGate mustChangePassword={mustChangePassword} />
+            <PasswordChangeGate
+              mustChangePassword={mustChangePassword}
+              mustSetup2fa={mustSetup2fa}
+            />
           ) : null}
           {children}
         </main>

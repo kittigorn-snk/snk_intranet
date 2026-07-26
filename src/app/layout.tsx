@@ -4,6 +4,10 @@ import { LocaleProvider } from "@/components/i18n/LocaleProvider";
 import { AppShell } from "@/components/layout/AppShell";
 import { ThemeProvider } from "@/components/layout/ThemeProvider";
 import { clearSession, getSession } from "@/lib/auth";
+import {
+  getAdminLoginMode,
+  isPrivilegedAdminRole,
+} from "@/lib/auth-settings";
 import { prisma } from "@/lib/db";
 import { isStaffRole, permissionsForUser } from "@/lib/permissions";
 import { isPasswordExpired } from "@/lib/password-history";
@@ -32,6 +36,7 @@ export default async function RootLayout({
 }>) {
   const session = await getSession();
   let mustChangePassword = false;
+  let mustSetup2fa = false;
   let activeSession = session;
   let permissions: ReturnType<typeof permissionsForUser> = [];
 
@@ -46,6 +51,8 @@ export default async function RootLayout({
         sessionVersion: true,
         expiresAt: true,
         extraPermissions: true,
+        totpEnabled: true,
+        totpSecret: true,
       },
     });
 
@@ -61,6 +68,11 @@ export default async function RootLayout({
     } else {
       mustChangePassword =
         !!user.mustChangePassword || isPasswordExpired(user.passwordChangedAt);
+      if (isPrivilegedAdminRole(user.role)) {
+        const mode = await getAdminLoginMode();
+        mustSetup2fa =
+          mode === "password_2fa" && !(user.totpEnabled && user.totpSecret);
+      }
       permissions = permissionsForUser(user);
       activeSession = {
         ...session,
@@ -86,6 +98,7 @@ export default async function RootLayout({
               adminRole={activeSession?.role}
               permissions={permissions}
               mustChangePassword={mustChangePassword}
+              mustSetup2fa={mustSetup2fa}
             >
               {children}
             </AppShell>

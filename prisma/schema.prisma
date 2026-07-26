@@ -109,6 +109,12 @@ model UserSsoIdentity {
   @@index([userId])
 }
 
+model AppSetting {
+  key       String   @id @db.VarChar(80)
+  value     String   @db.Text
+  updatedAt DateTime @updatedAt
+}
+
 model AuditLog {
   id         String   @id @default(cuid())
   actorId    String?  @db.VarChar(100)
@@ -293,4 +299,72 @@ model ChatMessage {
   createdAt DateTime   @default(now())
 
   @@index([threadId, createdAt])
+}
+
+model ComputerAsset {
+  id         String   @id @default(cuid())
+  name       String   @db.VarChar(200)
+  assetTag   String?  @db.VarChar(100)
+  department String?  @db.VarChar(100)
+  location   String?  @db.VarChar(200)
+  ipAddress  String?  @db.VarChar(80)
+  username   String?  @db.VarChar(100)
+  status     String   @default("active") @db.VarChar(30)
+  notes      String?  @db.Text
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  @@index([name])
+  @@index([status])
+}
+
+model SoftwareAsset {
+  id         String    @id @default(cuid())
+  name       String    @db.VarChar(200)
+  department String?   @db.VarChar(100)
+  version    String?   @db.VarChar(80)
+  vendor     String?   @db.VarChar(150)
+  licenseKey String?   @db.VarChar(255)
+  seats      Int?
+  expiresAt  DateTime?
+  status     String    @default("active") @db.VarChar(30)
+  notes      String?   @db.Text
+  createdAt  DateTime  @default(now())
+  updatedAt  DateTime  @updatedAt
+
+  @@index([name])
+  @@index([status])
+  @@index([department])
+}
+
+model CctvCamera {
+  id        String   @id @default(cuid())
+  name      String   @db.VarChar(200)
+  location  String?  @db.VarChar(200)
+  ipAddress String?  @db.VarChar(80)
+  channel   String?  @db.VarChar(50)
+  nvrName   String?  @db.VarChar(150)
+  status    String   @default("active") @db.VarChar(30)
+  notes     String?  @db.Text
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([name])
+  @@index([status])
+}
+
+model IotDevice {
+  id          String   @id @default(cuid())
+  name        String   @db.VarChar(200)
+  deviceType  String?  @db.VarChar(100)
+  location    String?  @db.VarChar(200)
+  ipAddress   String?  @db.VarChar(80)
+  macAddress  String?  @db.VarChar(50)
+  status      String   @default("active") @db.VarChar(30)
+  notes       String?  @db.Text
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@index([name])
+  @@index([status])
 }

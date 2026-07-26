@@ -23,7 +23,11 @@ export type Permission =
   | "requests.feedback"
   | "chat.manage"
   | "notify.settings"
-  | "account.self";
+  | "account.self"
+  | "inventory.computers"
+  | "inventory.software"
+  | "inventory.cctv"
+  | "inventory.iot";
 
 export const ALL_PERMISSIONS: Permission[] = [
   "users.manage",
@@ -41,6 +45,10 @@ export const ALL_PERMISSIONS: Permission[] = [
   "chat.manage",
   "notify.settings",
   "account.self",
+  "inventory.computers",
+  "inventory.software",
+  "inventory.cctv",
+  "inventory.iot",
 ];
 
 const ROLE_PERMISSIONS: Record<StaffRole, Permission[]> = {
@@ -57,6 +65,10 @@ const ROLE_PERMISSIONS: Record<StaffRole, Permission[]> = {
     "chat.manage",
     "notify.settings",
     "account.self",
+    "inventory.computers",
+    "inventory.software",
+    "inventory.cctv",
+    "inventory.iot",
   ],
   hr: [
     "content.announcements",
@@ -72,6 +84,7 @@ const ROLE_PERMISSIONS: Record<StaffRole, Permission[]> = {
     "audit.read",
     "notify.settings",
     "account.self",
+    "inventory.cctv",
   ],
 };
 

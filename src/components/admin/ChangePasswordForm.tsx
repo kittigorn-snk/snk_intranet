@@ -9,7 +9,13 @@ import { PasswordInput } from "@/components/ui/PasswordInput";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { TotpSetupForm } from "@/components/admin/TotpSetupForm";
 
-export function ChangePasswordForm({ forced }: { forced?: boolean }) {
+export function ChangePasswordForm({
+  forced,
+  forcedTotp = false,
+}: {
+  forced?: boolean;
+  forcedTotp?: boolean;
+}) {
   const { t } = useLocale();
   const router = useRouter();
   const [currentPassword, setCurrentPassword] = useState("");
@@ -100,7 +106,12 @@ export function ChangePasswordForm({ forced }: { forced?: boolean }) {
           {loading ? t.common.saving : t.common.updatePassword}
         </Button>
       </form>
-      {!forced ? <TotpSetupForm /> : null}
+      {forcedTotp ? (
+        <p className="mt-6 rounded-md border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-950 dark:border-amber-700 dark:bg-amber-950/40 dark:text-amber-100">
+          {t.security.mustSetup2faBanner}
+        </p>
+      ) : null}
+      {!forced || forcedTotp ? <TotpSetupForm /> : null}
     </div>
   );
 }

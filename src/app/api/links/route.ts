@@ -26,7 +26,10 @@ export async function POST(request: Request) {
     return Response.json({ error: "Invalid payload" }, { status: 400 });
   }
   if (!isSafeExternalLink(body.url.trim())) {
-    return Response.json({ error: "URL must be http(s)" }, { status: 400 });
+    return Response.json(
+      { error: "URL must start with http:// or https://" },
+      { status: 400 },
+    );
   }
 
   const sortOrder = Number.isFinite(Number(body?.sortOrder))
@@ -70,7 +73,10 @@ export async function PUT(request: Request) {
     return Response.json({ error: "Invalid payload" }, { status: 400 });
   }
   if (!isSafeExternalLink(body.url.trim())) {
-    return Response.json({ error: "URL must be http(s)" }, { status: 400 });
+    return Response.json(
+      { error: "URL must start with http:// or https://" },
+      { status: 400 },
+    );
   }
 
   const sortOrder = Number.isFinite(Number(body?.sortOrder))

@@ -1,12 +1,14 @@
 "use client";
 
 import { FormEvent, useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
 import { useLocale } from "@/components/i18n/LocaleProvider";
 import { Button } from "@/components/ui/Button";
 import { Input, Label } from "@/components/ui/Input";
 
 export function TotpSetupForm() {
   const { t } = useLocale();
+  const router = useRouter();
   const [enabled, setEnabled] = useState(false);
   const [secret, setSecret] = useState("");
   const [otpauthUrl, setOtpauthUrl] = useState("");
@@ -56,6 +58,7 @@ export function TotpSetupForm() {
     setOtpauthUrl("");
     setCode("");
     setMessage(t.users.totpEnabled);
+    router.refresh();
   }
 
   async function disable(e: FormEvent) {
@@ -74,6 +77,7 @@ export function TotpSetupForm() {
     setEnabled(false);
     setCode("");
     setMessage(t.users.totpDisabled);
+    router.refresh();
   }
 
   return (

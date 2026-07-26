@@ -96,6 +96,7 @@ export async function POST(request: Request) {
       username: result.user.username,
       role: result.user.role,
       mustChangePassword,
+      mustSetup2fa: !!result.mustSetup2fa,
     },
     pending,
   });

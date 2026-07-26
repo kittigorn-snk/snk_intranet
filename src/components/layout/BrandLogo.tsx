@@ -3,6 +3,9 @@
 import Image from "next/image";
 import Link from "next/link";
 
+/** Cache-bust when replacing files under /public/brand */
+const LOGO_SRC = "/brand/sinakhon-logo.png?v=20260726";
+
 export function BrandLogo({
   onNavigate,
   compact = false,
@@ -22,21 +25,16 @@ export function BrandLogo({
       <span className="brand-logo__stage">
         <span className="brand-logo__plate">
           <Image
-            src="/brand/sinakhon-mark.png?v=20260725"
+            src={LOGO_SRC}
             alt="โรงพยาบาลศรีนคร — Sinakhon Hospital"
-            width={compact ? 72 : 116}
-            height={compact ? 72 : 116}
+            width={compact ? 72 : 220}
+            height={compact ? 58 : 178}
             className="brand-logo__img"
             priority
             unoptimized
           />
         </span>
       </span>
-      {!compact ? (
-        <span className="brand-logo__caption">
-          <span className="brand-logo__tag">Intranet</span>
-        </span>
-      ) : null}
     </Link>
   );
 }

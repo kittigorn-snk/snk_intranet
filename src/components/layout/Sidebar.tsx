@@ -48,6 +48,21 @@ export function Sidebar({
     { href: "/chat", label: t.nav.chat },
   ];
 
+  const inventoryNav = [
+    can("inventory.computers")
+      ? { href: "/admin/computers", label: t.nav.computersDb }
+      : null,
+    can("inventory.software")
+      ? { href: "/admin/software", label: t.nav.softwareDb }
+      : null,
+    can("inventory.cctv")
+      ? { href: "/admin/cctv-cameras", label: t.nav.cctvDb }
+      : null,
+    can("inventory.iot")
+      ? { href: "/admin/iot", label: t.nav.iotDb }
+      : null,
+  ].filter(Boolean) as { href: string; label: string }[];
+
   const adminNav = [
     can("users.manage")
       ? { href: "/admin/users", label: t.nav.adminUsers }
@@ -64,6 +79,9 @@ export function Sidebar({
     can("audit.read") ? { href: "/admin/audit", label: t.nav.audit } : null,
     can("notify.settings")
       ? { href: "/admin/notifications", label: t.nav.notifications }
+      : null,
+    adminRole === "admin" || adminRole === "superadmin"
+      ? { href: "/admin/security", label: t.nav.security }
       : null,
     { href: "/admin/account", label: t.nav.changePassword },
   ].filter(Boolean) as { href: string; label: string }[];
@@ -107,6 +125,29 @@ export function Sidebar({
               </Link>
             );
           })}
+
+          {isAdmin && inventoryNav.length > 0 ? (
+            <div className="pt-4">
+              <p className="px-3 pb-2 text-[11px] font-semibold uppercase tracking-[0.16em] text-[var(--sidebar-text-muted)]">
+                {t.nav.inventorySection}
+              </p>
+              {inventoryNav.map((item) => {
+                const active =
+                  pathname === item.href ||
+                  pathname.startsWith(`${item.href}/`);
+                return (
+                  <Link
+                    key={item.href}
+                    href={item.href}
+                    onClick={onClose}
+                    className={navClass(active)}
+                  >
+                    {item.label}
+                  </Link>
+                );
+              })}
+            </div>
+          ) : null}
 
           {isAdmin ? (
             <div className="pt-4">

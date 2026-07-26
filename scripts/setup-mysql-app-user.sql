@@ -5,8 +5,11 @@ CREATE DATABASE IF NOT EXISTS snk_intranet
   CHARACTER SET utf8mb4
   COLLATE utf8mb4_unicode_ci;
 
--- Replace the password below before running in a new environment.
+-- Replace the password below before running (must match DATABASE_URL in .env).
+-- Tip: in DATABASE_URL, encode # as %23 (example: pass#1 → pass%231).
 CREATE USER IF NOT EXISTS 'snk_app'@'localhost' IDENTIFIED BY 'CHANGE_THIS_DB_PASSWORD';
+-- CREATE USER IF NOT EXISTS does not update an existing password — always ALTER:
+ALTER USER 'snk_app'@'localhost' IDENTIFIED BY 'CHANGE_THIS_DB_PASSWORD';
 
 GRANT SELECT, INSERT, UPDATE, DELETE,
       CREATE, ALTER, INDEX, DROP, REFERENCES

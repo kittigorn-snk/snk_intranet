@@ -38,7 +38,16 @@ export function isSafeAppUrl(value: string) {
   return isSafeHttpUrl(value);
 }
 
-/** External catalog links: http(s) only. */
+/**
+ * Intranet link catalog: any http/https URL, including private LAN hosts
+ * (192.168.x, 10.x, .local, etc.). Still rejects javascript:/data:/file:.
+ * Use isSafeHttpUrl for remotely fetched assets (SSRF-sensitive).
+ */
 export function isSafeExternalLink(value: string) {
-  return isSafeHttpUrl(value);
+  try {
+    const url = new URL(value);
+    return url.protocol === "http:" || url.protocol === "https:";
+  } catch {
+    return false;
+  }
 }

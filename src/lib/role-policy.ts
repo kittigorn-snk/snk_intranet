@@ -79,6 +79,10 @@ export function grantableExtraPermissions(actorRole: string): Permission[] {
     "requests.feedback",
     "chat.manage",
     "notify.settings",
+    "inventory.computers",
+    "inventory.software",
+    "inventory.cctv",
+    "inventory.iot",
   ];
   return all.filter((p) => canGrantExtraPermissions(actorRole, [p]));
 }
