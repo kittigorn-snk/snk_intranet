@@ -446,6 +446,26 @@ export async function PUT(request: Request) {
     data,
   });
 
+  if (Array.isArray(body.groupIds)) {
+    const groupIds = body.groupIds.filter(
+      (id: unknown): id is string => typeof id === "string" && id.length <= 100,
+    );
+    const existingGroups = await prisma.adminGroup.findMany({
+      where: { id: { in: groupIds } },
+      select: { id: true },
+    });
+    const validIds = existingGroups.map((g) => g.id);
+    await prisma.$transaction([
+      prisma.adminGroupMember.deleteMany({ where: { userId: target.id } }),
+      prisma.adminGroupMember.createMany({
+        data: validIds.map((groupId) => ({
+          groupId,
+          userId: target.id,
+        })),
+      }),
+    ]);
+  }
+
   void writeAuditLog({
     actor: auth.session,
     action: "user.update",

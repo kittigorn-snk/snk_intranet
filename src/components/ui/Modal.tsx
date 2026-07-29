@@ -8,11 +8,13 @@ export function Modal({
   title,
   onClose,
   children,
+  size = "md",
 }: {
   open: boolean;
   title: string;
   onClose: () => void;
   children: React.ReactNode;
+  size?: "md" | "lg";
 }) {
   useEffect(() => {
     if (!open) return;
@@ -36,7 +38,9 @@ export function Modal({
       <div
         role="dialog"
         aria-modal="true"
-        className="relative z-10 w-full max-w-lg rounded-lg border border-[var(--border)] bg-[var(--surface)] shadow-xl"
+        className={`relative z-10 w-full rounded-lg border border-[var(--border)] bg-[var(--surface)] shadow-xl ${
+          size === "lg" ? "max-w-3xl" : "max-w-lg"
+        }`}
       >
         <div className="flex items-center justify-between border-b border-[var(--border)] px-5 py-4">
           <h2 className="font-[family-name:var(--font-display)] text-lg font-semibold text-[var(--text)]">
@@ -46,7 +50,9 @@ export function Modal({
             ✕
           </Button>
         </div>
-        <div className="px-5 py-4">{children}</div>
+        <div className="max-h-[min(70vh,36rem)] overflow-y-auto px-5 py-4">
+          {children}
+        </div>
       </div>
     </div>
   );

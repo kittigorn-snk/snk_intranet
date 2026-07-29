@@ -1,3 +1,4 @@
+import QRCode from "qrcode";
 import { requireAdmin } from "@/lib/auth";
 import { writeAuditLog } from "@/lib/audit";
 import { prisma } from "@/lib/db";
@@ -20,7 +21,7 @@ export async function GET() {
   return Response.json({ enabled: !!user?.totpEnabled });
 }
 
-/** Start TOTP setup — returns secret + otpauth URL (not yet enabled). */
+/** Start TOTP setup — returns secret + otpauth URL + QR (not yet enabled). */
 export async function POST(request: Request) {
   const auth = await requireAdmin({
     permission: "account.self",
@@ -37,13 +38,21 @@ export async function POST(request: Request) {
       where: { id: auth.session.userId },
       data: { totpSecret: secret, totpEnabled: false },
     });
+    const otpauthUrl = totpOtpauthUrl({
+      secret,
+      username: auth.session.username,
+      issuer: "SNK Intranet",
+    });
+    const qrDataUrl = await QRCode.toDataURL(otpauthUrl, {
+      errorCorrectionLevel: "M",
+      margin: 2,
+      width: 240,
+      color: { dark: "#152033", light: "#ffffff" },
+    });
     return Response.json({
       secret,
-      otpauthUrl: totpOtpauthUrl({
-        secret,
-        username: auth.session.username,
-        issuer: "SNK Intranet",
-      }),
+      otpauthUrl,
+      qrDataUrl,
     });
   }
 

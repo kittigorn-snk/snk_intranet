@@ -50,6 +50,19 @@ function parsePayload(kind: InventoryKind, body: Record<string, unknown> | null)
       continue;
     }
 
+    if (field.type === "select" && field.options) {
+      if (raw === "" || raw === null || raw === undefined) {
+        if (field.required) return { error: `Invalid ${field.key}` };
+        data[field.key] = null;
+        continue;
+      }
+      if (typeof raw !== "string") return { error: `Invalid ${field.key}` };
+      const allowed = new Set(field.options.map((o) => o.value));
+      if (!allowed.has(raw)) return { error: `Invalid ${field.key}` };
+      data[field.key] = raw;
+      continue;
+    }
+
     if (field.required) {
       if (!isNonEmptyString(raw, field.max ?? 200)) {
         return { error: `Invalid ${field.key}` };
@@ -68,32 +81,29 @@ function parsePayload(kind: InventoryKind, body: Record<string, unknown> | null)
   return { data };
 }
 
+const DATE_KEYS = new Set([
+  "expiresAt",
+  "purchaseDate",
+  "warrantyExpiry",
+  "lastRiskAssessedAt",
+]);
+
 function serializeItem(kind: InventoryKind, item: Record<string, unknown>) {
-  if (kind === "software" && item.expiresAt instanceof Date) {
-    return {
-      ...item,
-      expiresAt: item.expiresAt.toISOString().slice(0, 10),
-      createdAt:
-        item.createdAt instanceof Date
-          ? item.createdAt.toISOString()
-          : item.createdAt,
-      updatedAt:
-        item.updatedAt instanceof Date
-          ? item.updatedAt.toISOString()
-          : item.updatedAt,
-    };
+  const next: Record<string, unknown> = { ...item };
+  for (const key of DATE_KEYS) {
+    const value = next[key];
+    if (value instanceof Date) {
+      next[key] = value.toISOString().slice(0, 10);
+    }
   }
-  return {
-    ...item,
-    createdAt:
-      item.createdAt instanceof Date
-        ? item.createdAt.toISOString()
-        : item.createdAt,
-    updatedAt:
-      item.updatedAt instanceof Date
-        ? item.updatedAt.toISOString()
-        : item.updatedAt,
-  };
+  if (next.createdAt instanceof Date) {
+    next.createdAt = next.createdAt.toISOString();
+  }
+  if (next.updatedAt instanceof Date) {
+    next.updatedAt = next.updatedAt.toISOString();
+  }
+  void kind;
+  return next;
 }
 
 export async function GET(

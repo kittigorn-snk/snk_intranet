@@ -62,10 +62,12 @@ export function AdminUserDetail({
   detail,
   actorRole,
   currentUserId,
+  availableGroups = [],
 }: {
   detail: Detail;
   actorRole: string;
   currentUserId: string;
+  availableGroups?: { id: string; name: string }[];
 }) {
   const { t } = useLocale();
   const router = useRouter();
@@ -80,6 +82,10 @@ export function AdminUserDetail({
   );
   const [department, setDepartment] = useState(user.department || "");
   const [email, setEmail] = useState(user.email || "");
+  const [displayName, setDisplayName] = useState(user.displayName || "");
+  const [groupIds, setGroupIds] = useState(
+    detail.groups.map((g) => g.id),
+  );
   const [expiresAt, setExpiresAt] = useState(
     user.expiresAt ? user.expiresAt.slice(0, 10) : "",
   );
@@ -98,10 +104,12 @@ export function AdminUserDetail({
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
         id: user.id,
+        displayName,
         department,
         email,
         expiresAt: expiresAt || null,
         extraPermissions: extra,
+        groupIds,
       }),
     });
     const data = await res.json().catch(() => ({}));
@@ -111,6 +119,7 @@ export function AdminUserDetail({
     }
     setUser((u) => ({
       ...u,
+      displayName: data.displayName,
       department: data.department,
       email: data.email,
       expiresAt: data.expiresAt,
@@ -208,13 +217,53 @@ export function AdminUserDetail({
         >
           <h2 className="font-medium text-[var(--text)]">{t.users.profileSection}</h2>
           <div>
+            <Label htmlFor="displayName">{t.users.displayName}</Label>
+            <Input
+              id="displayName"
+              value={displayName}
+              onChange={(e) => setDisplayName(e.target.value)}
+            />
+          </div>
+          <div>
             <Label htmlFor="dept">{t.users.department}</Label>
             <Input
               id="dept"
               value={department}
               onChange={(e) => setDepartment(e.target.value)}
+              placeholder={t.users.departmentPlaceholder}
             />
           </div>
+          {availableGroups.length > 0 ? (
+            <fieldset className="rounded-md border border-[var(--border)] p-3">
+              <legend className="px-1 text-sm font-medium">
+                {t.users.workGroups}
+              </legend>
+              <p className="mb-2 text-xs text-[var(--text-muted)]">
+                {t.users.workGroupsHint}
+              </p>
+              <div className="space-y-2">
+                {availableGroups.map((group) => (
+                  <label
+                    key={group.id}
+                    className="flex items-center gap-2 text-sm text-[var(--text)]"
+                  >
+                    <input
+                      type="checkbox"
+                      checked={groupIds.includes(group.id)}
+                      onChange={() =>
+                        setGroupIds((prev) =>
+                          prev.includes(group.id)
+                            ? prev.filter((id) => id !== group.id)
+                            : [...prev, group.id],
+                        )
+                      }
+                    />
+                    {group.name}
+                  </label>
+                ))}
+              </div>
+            </fieldset>
+          ) : null}
           <div>
             <Label htmlFor="email">{t.users.email}</Label>
             <Input

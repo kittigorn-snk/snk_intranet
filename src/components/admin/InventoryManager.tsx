@@ -14,15 +14,25 @@ import {
 } from "@/lib/inventory-export";
 import {
   INVENTORY_CONFIG,
+  type InventoryField,
+  type InventoryFieldSection,
   type InventoryKind,
 } from "@/lib/inventory";
 
 type Row = Record<string, string | number | null | undefined>;
 
+const SECTION_ORDER: InventoryFieldSection[] = ["basic", "registry", "risk"];
+
 function emptyForm(kind: InventoryKind): Record<string, string> {
   const form: Record<string, string> = {};
   for (const field of INVENTORY_CONFIG[kind].fields) {
-    form[field.key] = field.key === "status" ? "active" : "";
+    if (field.defaultValue) {
+      form[field.key] = field.defaultValue;
+    } else if (field.key === "status") {
+      form[field.key] = "active";
+    } else {
+      form[field.key] = "";
+    }
   }
   return form;
 }
@@ -37,6 +47,17 @@ function rowToForm(kind: InventoryKind, row: Row): Record<string, string> {
   return form;
 }
 
+function groupFields(fields: InventoryField[]) {
+  const hasSections = fields.some((f) => f.section);
+  if (!hasSections) {
+    return [{ section: null as InventoryFieldSection | null, fields }];
+  }
+  return SECTION_ORDER.map((section) => ({
+    section,
+    fields: fields.filter((f) => f.section === section),
+  })).filter((g) => g.fields.length > 0);
+}
+
 export function InventoryManager({
   kind,
   items,
@@ -49,6 +70,7 @@ export function InventoryManager({
   const config = INVENTORY_CONFIG[kind];
   const copy = t.inventory[kind];
   const labels = t.inventory.fields;
+  const sections = t.inventory.sections;
 
   const [open, setOpen] = useState(false);
   const [editing, setEditing] = useState<Row | null>(null);
@@ -56,8 +78,14 @@ export function InventoryManager({
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
 
-  const columns = useMemo(
-    () => config.fields.filter((f) => f.key !== "notes").slice(0, 5),
+  const columns = useMemo(() => {
+    const listed = config.fields.filter((f) => f.list);
+    if (listed.length > 0) return listed;
+    return config.fields.filter((f) => f.key !== "notes").slice(0, 5);
+  }, [config.fields]);
+
+  const fieldGroups = useMemo(
+    () => groupFields(config.fields),
     [config.fields],
   );
 
@@ -79,52 +107,126 @@ export function InventoryManager({
     e.preventDefault();
     setLoading(true);
     setError("");
-
-    const payload: Record<string, unknown> = { ...form, id: editing?.id };
-    const res = await fetch(`/api/inventory/${kind}`, {
-      method: editing ? "PUT" : "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(payload),
-    });
-
-    setLoading(false);
-    if (!res.ok) {
-      const data = await res.json().catch(() => ({}));
-      setError(data.error || t.common.saveFailed);
-      return;
+    try {
+      const res = await fetch(`/api/inventory/${kind}`, {
+        method: editing ? "PUT" : "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(
+          editing ? { id: editing.id, ...form } : form,
+        ),
+      });
+      if (!res.ok) {
+        const data = (await res.json().catch(() => null)) as {
+          error?: string;
+        } | null;
+        setError(data?.error || t.common.saveFailed);
+        return;
+      }
+      setOpen(false);
+      router.refresh();
+    } catch {
+      setError(t.common.saveFailed);
+    } finally {
+      setLoading(false);
     }
-
-    setOpen(false);
-    router.refresh();
   }
 
   async function onDelete(id: string) {
     if (!confirm(`${t.common.delete}?`)) return;
-    const res = await fetch(`/api/inventory/${kind}?id=${id}`, {
+    const res = await fetch(`/api/inventory/${kind}?id=${encodeURIComponent(id)}`, {
       method: "DELETE",
     });
-    if (res.ok) router.refresh();
+    if (!res.ok) {
+      alert(t.common.saveFailed);
+      return;
+    }
+    router.refresh();
   }
 
   function onExportExcel() {
     downloadInventoryExcel(
       kind,
       items,
-      labels as Record<string, string>,
+      labels as unknown as Record<string, string>,
       copy.title,
     );
   }
 
   function onExportPdf() {
-    const opened = exportInventoryPdf(
+    const ok = exportInventoryPdf(
       kind,
       items,
-      labels as Record<string, string>,
+      labels as unknown as Record<string, string>,
       copy.title,
     );
-    if (!opened) {
-      alert(t.inventory.exportPopupBlocked);
+    if (!ok) alert(t.inventory.exportPopupBlocked);
+  }
+
+  function displayCell(field: InventoryField, value: unknown) {
+    if (value === null || value === undefined || value === "") return "—";
+    if (field.type === "select" && field.options) {
+      const opt = field.options.find((o) => o.value === String(value));
+      if (opt) {
+        return labels[opt.labelKey as keyof typeof labels] || String(value);
+      }
     }
+    return String(value);
+  }
+
+  function renderField(field: InventoryField) {
+    const label = labels[field.labelKey as keyof typeof labels];
+    const id = `${kind}-${field.key}`;
+    const control =
+      field.type === "textarea" ? (
+        <Textarea
+          id={id}
+          value={form[field.key] || ""}
+          onChange={(e) =>
+            setForm({ ...form, [field.key]: e.target.value })
+          }
+        />
+      ) : field.type === "select" && field.options ? (
+        <select
+          id={id}
+          className="mt-1 w-full rounded-md border border-[var(--border)] bg-[var(--surface)] px-3 py-2 text-sm text-[var(--text)]"
+          value={form[field.key] || ""}
+          onChange={(e) =>
+            setForm({ ...form, [field.key]: e.target.value })
+          }
+          required={!!field.required}
+        >
+          <option value="">—</option>
+          {field.options.map((opt) => (
+            <option key={opt.value} value={opt.value}>
+              {labels[opt.labelKey as keyof typeof labels] || opt.value}
+            </option>
+          ))}
+        </select>
+      ) : (
+        <Input
+          id={id}
+          type={
+            field.type === "number"
+              ? "number"
+              : field.type === "date"
+                ? "date"
+                : "text"
+          }
+          value={form[field.key] || ""}
+          onChange={(e) =>
+            setForm({ ...form, [field.key]: e.target.value })
+          }
+          required={!!field.required}
+          min={field.type === "number" ? 0 : undefined}
+        />
+      );
+
+    return (
+      <>
+        <Label htmlFor={id}>{label}</Label>
+        {control}
+      </>
+    );
   }
 
   return (
@@ -177,7 +279,7 @@ export function InventoryManager({
                 <tr key={String(row.id)}>
                   {columns.map((col) => (
                     <td key={col.key} className="px-4 py-3 text-[var(--text)]">
-                      {row[col.key] ?? "—"}
+                      {displayCell(col, row[col.key])}
                     </td>
                   ))}
                   <td className="px-4 py-3">
@@ -209,47 +311,47 @@ export function InventoryManager({
         open={open}
         title={editing ? copy.edit : copy.add}
         onClose={() => setOpen(false)}
+        size={kind === "computers" ? "lg" : "md"}
       >
-        <form onSubmit={onSubmit} className="space-y-4">
-          {config.fields.map((field) => {
-            const label = labels[field.labelKey as keyof typeof labels];
-            const id = `${kind}-${field.key}`;
-            if (field.type === "textarea") {
-              return (
-                <div key={field.key}>
-                  <Label htmlFor={id}>{label}</Label>
-                  <Textarea
-                    id={id}
-                    value={form[field.key] || ""}
-                    onChange={(e) =>
-                      setForm({ ...form, [field.key]: e.target.value })
-                    }
-                  />
+        <form onSubmit={onSubmit} className="space-y-5">
+          {fieldGroups.map((group) => (
+            <div key={group.section ?? "all"} className="space-y-3">
+              {group.section ? (
+                <div className="border-b border-[var(--border)] pb-2">
+                  <h3 className="text-sm font-semibold text-[var(--text)]">
+                    {sections[group.section]}
+                  </h3>
+                  {group.section === "risk" ? (
+                    <p className="mt-1 text-xs text-[var(--text-muted)]">
+                      {sections.riskHint}
+                    </p>
+                  ) : group.section === "registry" ? (
+                    <p className="mt-1 text-xs text-[var(--text-muted)]">
+                      {sections.registryHint}
+                    </p>
+                  ) : null}
                 </div>
-              );
-            }
-            return (
-              <div key={field.key}>
-                <Label htmlFor={id}>{label}</Label>
-                <Input
-                  id={id}
-                  type={
-                    field.type === "number"
-                      ? "number"
-                      : field.type === "date"
-                        ? "date"
-                        : "text"
-                  }
-                  value={form[field.key] || ""}
-                  onChange={(e) =>
-                    setForm({ ...form, [field.key]: e.target.value })
-                  }
-                  required={!!field.required}
-                  min={field.type === "number" ? 0 : undefined}
-                />
+              ) : null}
+              <div
+                className={
+                  kind === "computers"
+                    ? "grid gap-3 sm:grid-cols-2"
+                    : "space-y-3"
+                }
+              >
+                {group.fields.map((field) => (
+                  <div
+                    key={field.key}
+                    className={
+                      field.type === "textarea" ? "sm:col-span-2" : undefined
+                    }
+                  >
+                    {renderField(field)}
+                  </div>
+                ))}
               </div>
-            );
-          })}
+            </div>
+          ))}
           {error ? (
             <p className="text-sm text-red-700 dark:text-red-400">{error}</p>
           ) : null}

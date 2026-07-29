@@ -21,6 +21,10 @@ export default async function AdminComputersPage() {
       kind="computers"
       items={items.map((item) => ({
         ...item,
+        purchaseDate: item.purchaseDate?.toISOString().slice(0, 10) ?? null,
+        warrantyExpiry: item.warrantyExpiry?.toISOString().slice(0, 10) ?? null,
+        lastRiskAssessedAt:
+          item.lastRiskAssessedAt?.toISOString().slice(0, 10) ?? null,
         createdAt: item.createdAt.toISOString(),
         updatedAt: item.updatedAt.toISOString(),
       }))}

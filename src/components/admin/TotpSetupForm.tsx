@@ -11,7 +11,8 @@ export function TotpSetupForm() {
   const router = useRouter();
   const [enabled, setEnabled] = useState(false);
   const [secret, setSecret] = useState("");
-  const [otpauthUrl, setOtpauthUrl] = useState("");
+  const [qrDataUrl, setQrDataUrl] = useState("");
+  const [showManual, setShowManual] = useState(false);
   const [code, setCode] = useState("");
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
@@ -26,6 +27,7 @@ export function TotpSetupForm() {
   async function startSetup() {
     setError("");
     setMessage("");
+    setShowManual(false);
     const res = await fetch("/api/auth/totp", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -37,7 +39,7 @@ export function TotpSetupForm() {
       return;
     }
     setSecret(data.secret || "");
-    setOtpauthUrl(data.otpauthUrl || "");
+    setQrDataUrl(data.qrDataUrl || "");
   }
 
   async function enable(e: FormEvent) {
@@ -55,7 +57,7 @@ export function TotpSetupForm() {
     }
     setEnabled(true);
     setSecret("");
-    setOtpauthUrl("");
+    setQrDataUrl("");
     setCode("");
     setMessage(t.users.totpEnabled);
     router.refresh();
@@ -96,13 +98,38 @@ export function TotpSetupForm() {
               {t.users.totpStart}
             </Button>
           ) : (
-            <form onSubmit={enable} className="space-y-3">
-              <p className="break-all text-xs text-[var(--text-muted)]">
-                {t.users.totpSecret}: <code>{secret}</code>
-              </p>
-              <p className="break-all text-xs text-[var(--text-muted)]">
-                {otpauthUrl}
-              </p>
+            <form onSubmit={enable} className="space-y-4">
+              <div className="rounded-md border border-[var(--border)] bg-white p-4 dark:bg-[var(--surface-muted)]">
+                <p className="mb-3 text-sm text-[var(--text-muted)]">
+                  {t.users.totpScanHint}
+                </p>
+                {qrDataUrl ? (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img
+                    src={qrDataUrl}
+                    alt={t.users.totpQrAlt}
+                    width={240}
+                    height={240}
+                    className="mx-auto rounded-md border border-[var(--border)] bg-white"
+                  />
+                ) : null}
+              </div>
+
+              <div>
+                <button
+                  type="button"
+                  className="text-sm text-[var(--brand-navy)] underline-offset-2 hover:underline dark:text-[var(--brand-accent)]"
+                  onClick={() => setShowManual((v) => !v)}
+                >
+                  {showManual ? t.users.totpHideManual : t.users.totpShowManual}
+                </button>
+                {showManual ? (
+                  <p className="mt-2 break-all rounded-md border border-[var(--border)] bg-[var(--surface-muted)] px-3 py-2 text-xs text-[var(--text-muted)]">
+                    {t.users.totpSecret}: <code>{secret}</code>
+                  </p>
+                ) : null}
+              </div>
+
               <div>
                 <Label htmlFor="totp-code">{t.users.totpCode}</Label>
                 <Input
@@ -110,6 +137,7 @@ export function TotpSetupForm() {
                   value={code}
                   onChange={(e) => setCode(e.target.value)}
                   inputMode="numeric"
+                  autoComplete="one-time-code"
                   required
                 />
               </div>
@@ -126,6 +154,7 @@ export function TotpSetupForm() {
               value={code}
               onChange={(e) => setCode(e.target.value)}
               inputMode="numeric"
+              autoComplete="one-time-code"
               required
             />
           </div>

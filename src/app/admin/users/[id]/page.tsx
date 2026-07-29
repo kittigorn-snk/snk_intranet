@@ -41,7 +41,7 @@ export default async function AdminUserDetailPage({
 
   if (!user) redirect("/admin/users");
 
-  const [sessions, audit, groups, sso] = await Promise.all([
+  const [sessions, audit, groups, allGroups, sso] = await Promise.all([
     prisma.adminSession.findMany({
       where: { userId: id, revokedAt: null },
       orderBy: { lastSeenAt: "desc" },
@@ -58,6 +58,10 @@ export default async function AdminUserDetailPage({
       where: { userId: id },
       include: { group: true },
     }),
+    prisma.adminGroup.findMany({
+      orderBy: { name: "asc" },
+      select: { id: true, name: true },
+    }),
     prisma.userSsoIdentity.findMany({ where: { userId: id } }),
   ]);
 
@@ -65,6 +69,7 @@ export default async function AdminUserDetailPage({
     <AdminUserDetail
       actorRole={auth.session.role}
       currentUserId={session.userId}
+      availableGroups={allGroups}
       detail={{
         user: {
           ...user,
