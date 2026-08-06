@@ -182,6 +182,8 @@ type RequireOptions = {
   permission?: Permission;
   /** Allow access even when mustChangePassword is true */
   allowPasswordChangePending?: boolean;
+  /** Allow access while privileged admin must enroll TOTP under password_2fa policy */
+  allowTotpSetupPending?: boolean;
 };
 
 export async function requireAdmin(options: RequireOptions = {}) {
@@ -205,6 +207,8 @@ export async function requireAdmin(options: RequireOptions = {}) {
       expiresAt: true,
       passwordChangedAt: true,
       extraPermissions: true,
+      totpEnabled: true,
+      totpSecret: true,
     },
   });
 
@@ -245,6 +249,23 @@ export async function requireAdmin(options: RequireOptions = {}) {
     };
   }
 
+  let mustSetup2fa = false;
+  if (isPrivilegedAdminRole(user.role)) {
+    const mode = await getAdminLoginMode();
+    mustSetup2fa =
+      mode === "password_2fa" && !(user.totpEnabled && user.totpSecret);
+  }
+
+  if (mustSetup2fa && !options.allowTotpSetupPending) {
+    return {
+      ok: false as const,
+      response: Response.json(
+        { error: "2FA setup required" },
+        { status: 403 },
+      ),
+    };
+  }
+
   if (
     options.permission &&
     !hasPermission(
@@ -267,6 +288,7 @@ export async function requireAdmin(options: RequireOptions = {}) {
       sessionVersion: user.sessionVersion,
     } satisfies SessionUser,
     mustChangePassword: mustChange,
+    mustSetup2fa,
     permissions: permissionsForUser(user),
   };
 }

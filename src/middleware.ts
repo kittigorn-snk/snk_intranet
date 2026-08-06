@@ -39,6 +39,8 @@ function isPublicAdminPath(path: string) {
 function isExemptApiPath(path: string) {
   return (
     path.startsWith("/api/cron/") ||
+    path === "/api/health" ||
+    path.startsWith("/api/agents/heartbeat") ||
     path.startsWith("/api/auth/login") ||
     path.startsWith("/api/auth/sso") ||
     path.startsWith("/api/invites/")

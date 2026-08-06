@@ -11,7 +11,6 @@ import {
 import { prisma } from "@/lib/db";
 import { isStaffRole, permissionsForUser } from "@/lib/permissions";
 import { isPasswordExpired } from "@/lib/password-history";
-import { themeInitScript } from "@/lib/theme-script";
 import "./globals.css";
 
 const sourceSans = Source_Sans_3({
@@ -84,9 +83,6 @@ export default async function RootLayout({
 
   return (
     <html lang="th" suppressHydrationWarning className="h-full">
-      <head>
-        <script dangerouslySetInnerHTML={{ __html: themeInitScript }} />
-      </head>
       <body
         className={`${sourceSans.variable} ${sourceSerif.variable} min-h-full antialiased`}
       >

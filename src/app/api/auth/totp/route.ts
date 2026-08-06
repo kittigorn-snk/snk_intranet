@@ -10,6 +10,7 @@ export async function GET() {
   const auth = await requireAdmin({
     permission: "account.self",
     allowPasswordChangePending: true,
+    allowTotpSetupPending: true,
   });
   if (!auth.ok) return auth.response;
 
@@ -26,6 +27,7 @@ export async function POST(request: Request) {
   const auth = await requireAdmin({
     permission: "account.self",
     allowPasswordChangePending: true,
+    allowTotpSetupPending: true,
   });
   if (!auth.ok) return auth.response;
 

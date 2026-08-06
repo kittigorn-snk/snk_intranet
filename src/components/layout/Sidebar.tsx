@@ -83,6 +83,9 @@ export function Sidebar({
     adminRole === "admin" || adminRole === "superadmin"
       ? { href: "/admin/security", label: t.nav.security }
       : null,
+    adminRole === "admin" || adminRole === "superadmin"
+      ? { href: "/admin/health", label: t.nav.systemHealth }
+      : null,
     { href: "/admin/account", label: t.nav.changePassword },
   ].filter(Boolean) as { href: string; label: string }[];
 

@@ -8,7 +8,8 @@ import {
   useMemo,
   useState,
 } from "react";
-import { THEME_STORAGE_KEY } from "@/lib/theme-script";
+import { useServerInsertedHTML } from "next/navigation";
+import { THEME_STORAGE_KEY, themeInitScript } from "@/lib/theme-script";
 
 export type Theme = "light" | "dark";
 
@@ -37,6 +38,11 @@ function readStoredTheme(): Theme {
 
 export function ThemeProvider({ children }: { children: React.ReactNode }) {
   const [theme, setThemeState] = useState<Theme>("light");
+
+  // Inject outside the React client tree (avoids React 19 script warning).
+  useServerInsertedHTML(() => (
+    <script dangerouslySetInnerHTML={{ __html: themeInitScript }} />
+  ));
 
   useEffect(() => {
     const next = readStoredTheme();

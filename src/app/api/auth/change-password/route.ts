@@ -10,6 +10,7 @@ import { isNonEmptyString } from "@/lib/validators";
 export async function POST(request: Request) {
   const auth = await requireAdmin({
     allowPasswordChangePending: true,
+    allowTotpSetupPending: true,
     permission: "account.self",
   });
   if (!auth.ok) return auth.response;
