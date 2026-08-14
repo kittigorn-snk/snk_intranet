@@ -15,6 +15,14 @@ function navClass(active: boolean) {
   }`;
 }
 
+function adminNavClass(active: boolean) {
+  return `block rounded-md px-3 py-2.5 text-sm font-medium transition ${
+    active
+      ? "bg-[color:var(--sidebar-admin-active)] font-semibold text-[color:var(--sidebar-admin-active-text)] shadow-[inset_3px_0_0_0_var(--sidebar-admin-accent)]"
+      : "text-[color:var(--sidebar-admin-text)] hover:bg-[color:var(--sidebar-admin-hover)] hover:text-[color:var(--sidebar-admin-active-text)]"
+  }`;
+}
+
 export function Sidebar({
   isAdmin,
   adminUsername,
@@ -76,6 +84,9 @@ export function Sidebar({
     can("content.popups")
       ? { href: "/admin/popups", label: t.nav.popups }
       : null,
+    can("content.announcements")
+      ? { href: "/admin/notice-board", label: t.nav.noticeBoard }
+      : null,
     can("audit.read") ? { href: "/admin/audit", label: t.nav.audit } : null,
     can("notify.settings")
       ? { href: "/admin/notifications", label: t.nav.notifications }
@@ -130,8 +141,8 @@ export function Sidebar({
           })}
 
           {isAdmin && inventoryNav.length > 0 ? (
-            <div className="pt-4">
-              <p className="px-3 pb-2 text-[11px] font-semibold uppercase tracking-[0.16em] text-[var(--sidebar-text-muted)]">
+            <div className="mt-4 rounded-lg border border-[color:var(--sidebar-admin-border)] bg-[color:var(--sidebar-admin-panel)] px-1 py-2">
+              <p className="px-3 pb-2 text-[11px] font-semibold uppercase tracking-[0.16em] text-[color:var(--sidebar-admin-label)]">
                 {t.nav.inventorySection}
               </p>
               {inventoryNav.map((item) => {
@@ -143,7 +154,7 @@ export function Sidebar({
                     key={item.href}
                     href={item.href}
                     onClick={onClose}
-                    className={navClass(active)}
+                    className={adminNavClass(active)}
                   >
                     {item.label}
                   </Link>
@@ -153,8 +164,8 @@ export function Sidebar({
           ) : null}
 
           {isAdmin ? (
-            <div className="pt-4">
-              <p className="px-3 pb-2 text-[11px] font-semibold uppercase tracking-[0.16em] text-[var(--sidebar-text-muted)]">
+            <div className="mt-3 rounded-lg border border-[color:var(--sidebar-admin-border)] bg-[color:var(--sidebar-admin-panel)] px-1 py-2">
+              <p className="px-3 pb-2 text-[11px] font-semibold uppercase tracking-[0.16em] text-[color:var(--sidebar-admin-label)]">
                 {t.nav.administration}
               </p>
               {adminNav.map((item) => {
@@ -174,7 +185,7 @@ export function Sidebar({
                     key={item.href}
                     href={item.href}
                     onClick={onClose}
-                    className={navClass(active)}
+                    className={adminNavClass(active)}
                   >
                     {item.label}
                   </Link>

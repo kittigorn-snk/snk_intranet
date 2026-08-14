@@ -4,6 +4,10 @@ import Link from "next/link";
 import { AdminPendingBanner } from "@/components/home/AdminPendingBanner";
 import { useLocale } from "@/components/i18n/LocaleProvider";
 import type { PendingCounts } from "@/lib/pending";
+import {
+  noticeForLocale,
+  type NoticeBoardSetting,
+} from "@/lib/notice-board-shared";
 import { formatDate } from "@/lib/validators";
 
 type AnnouncementItem = {
@@ -18,12 +22,18 @@ export function HomeContent({
   announcements,
   pending,
   isAdmin,
+  noticeSetting,
 }: {
   announcements: AnnouncementItem[];
   pending?: PendingCounts | null;
   isAdmin?: boolean;
+  noticeSetting?: NoticeBoardSetting | null;
 }) {
-  const { t } = useLocale();
+  const { t, locale } = useLocale();
+  const notice =
+    noticeSetting && noticeSetting.bodyTh.trim()
+      ? noticeForLocale(noticeSetting, locale)
+      : null;
 
   const modules = [
     {
@@ -96,6 +106,33 @@ export function HomeContent({
           </p>
         </div>
       </section>
+
+      {notice ? (
+        <section
+          aria-label={notice.title}
+          className="relative overflow-hidden rounded-xl border-2 border-amber-400 bg-[linear-gradient(135deg,#fff7ed_0%,#ffedd5_45%,#fde68a_100%)] shadow-[0_8px_24px_-8px_rgba(180,83,9,0.45)] dark:border-amber-500 dark:bg-[linear-gradient(135deg,#422006_0%,#78350f_50%,#92400e_100%)]"
+        >
+          <div className="pointer-events-none absolute -right-8 -top-8 h-32 w-32 rounded-full bg-amber-300/50 blur-2xl dark:bg-amber-400/20" />
+          <div className="pointer-events-none absolute -bottom-10 left-10 h-28 w-28 rounded-full bg-orange-400/40 blur-2xl dark:bg-orange-500/15" />
+          <div className="relative border-b border-amber-400/60 bg-amber-500 px-5 py-3 text-amber-950 md:px-6 dark:border-amber-600/50 dark:bg-amber-500 dark:text-amber-950">
+            <div className="flex flex-wrap items-center gap-2">
+              <h2 className="font-[family-name:var(--font-display)] text-lg font-bold tracking-tight">
+                {notice.title}
+              </h2>
+              {notice.label ? (
+                <span className="rounded-md bg-amber-950 px-2.5 py-0.5 text-xs font-bold uppercase tracking-wide text-amber-100">
+                  {notice.label}
+                </span>
+              ) : null}
+            </div>
+          </div>
+          <div className="relative px-5 py-5 md:px-6 md:py-6">
+            <p className="text-base font-semibold leading-relaxed text-amber-950 md:text-lg dark:text-amber-50">
+              {notice.body}
+            </p>
+          </div>
+        </section>
+      ) : null}
 
       <section>
         <h2 className="mb-4 font-[family-name:var(--font-display)] text-xl font-semibold text-[var(--text)]">

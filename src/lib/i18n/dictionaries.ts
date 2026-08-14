@@ -20,6 +20,7 @@ export const dictionaries = {
       addAdminUser: "เพิ่มผู้ดูแลระบบ",
       adminGroups: "กลุ่มผู้ดูแล",
       popups: "จัดการ Popup",
+      noticeBoard: "บอร์ดประชาสัมพันธ์",
       audit: "บันทึกการใช้งาน",
       notifications: "การแจ้งเตือน",
       changePassword: "เปลี่ยนรหัสผ่าน",
@@ -62,6 +63,10 @@ export const dictionaries = {
       pinned: "ปักหมุด",
       pendingTitle: "รายการรอดำเนินการ",
       pendingDesc: "มีคำร้อง/ความคิดเห็นที่รอผู้ดูแลตรวจสอบ",
+      noticeBoardTitle: "บอร์ดประชาสัมพันธ์",
+      noticeBoardLabel: "สำคัญ",
+      noticeBoardBody:
+        "วันที่ 1 ตุลาคม 2569 จะบังคับ Login ด้วย Provider หากท่านยังทำไม่ได้ สามารถติดต่อฝ่ายไอที",
       modules: {
         links: "ลิงก์ภายนอก",
         linksDesc: "ทางลัดไปยังระบบภายในและพันธมิตร",
@@ -677,6 +682,22 @@ export const dictionaries = {
       mustSetup2faBanner:
         "ระบบบังคับใช้ 2FA — กรุณาเปิดใช้งาน OTP ด้านล่างก่อนใช้งานเมนูอื่น",
     },
+    noticeBoardAdmin: {
+      title: "บอร์ดประชาสัมพันธ์",
+      description: "แก้ไขข้อความที่แสดงบนหน้าแรก และเปิด/ปิดการแสดงผล",
+      enabled: "แสดงบอร์ดบนหน้าแรก",
+      titleTh: "หัวข้อ (ไทย)",
+      titleEn: "หัวข้อ (อังกฤษ)",
+      labelTh: "ป้ายกำกับ (ไทย)",
+      labelEn: "ป้ายกำกับ (อังกฤษ)",
+      bodyTh: "ข้อความ (ไทย)",
+      bodyEn: "ข้อความ (อังกฤษ)",
+      loadFailed: "โหลดบอร์ดไม่สำเร็จ",
+      saveFailed: "บันทึกบอร์ดไม่สำเร็จ",
+      saved: "บันทึกบอร์ดประชาสัมพันธ์แล้ว",
+      successTitle: "ทำรายการสำเร็จ",
+      close: "ปิด",
+    },
     health: {
       title: "ตรวจสุขภาพระบบ",
       description:
@@ -761,6 +782,7 @@ export const dictionaries = {
       addAdminUser: "Add Admin User",
       adminGroups: "Admin Groups",
       popups: "Popups",
+      noticeBoard: "PR Notice Board",
       audit: "Audit Log",
       notifications: "Notifications",
       changePassword: "Change Password",
@@ -804,6 +826,10 @@ export const dictionaries = {
       pinned: "Pinned",
       pendingTitle: "Pending items",
       pendingDesc: "There are requests/feedback waiting for admin review.",
+      noticeBoardTitle: "PR Notice Board",
+      noticeBoardLabel: "Important",
+      noticeBoardBody:
+        "From 1 October 2026, login with Provider will be required. If you cannot complete this, please contact the IT department.",
       modules: {
         links: "External Links",
         linksDesc: "Categorized shortcuts to internal and partner systems.",
@@ -1424,6 +1450,22 @@ export const dictionaries = {
       saved: "Login mode saved",
       mustSetup2faBanner:
         "2FA is required — enable OTP below before using other menus.",
+    },
+    noticeBoardAdmin: {
+      title: "PR Notice Board",
+      description: "Edit the homepage notice board and toggle visibility.",
+      enabled: "Show board on homepage",
+      titleTh: "Title (Thai)",
+      titleEn: "Title (English)",
+      labelTh: "Label (Thai)",
+      labelEn: "Label (English)",
+      bodyTh: "Message (Thai)",
+      bodyEn: "Message (English)",
+      loadFailed: "Failed to load notice board",
+      saveFailed: "Failed to save notice board",
+      saved: "Notice board saved",
+      successTitle: "Success",
+      close: "Close",
     },
     health: {
       title: "System Health Check",
