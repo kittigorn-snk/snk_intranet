@@ -32,3 +32,4 @@ async function post(path) {
 await post("/api/cron/digest");
 await post("/api/cron/cleanup");
 await post("/api/cron/health");
+await post("/api/cron/backup");

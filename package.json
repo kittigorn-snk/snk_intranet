@@ -10,7 +10,7 @@
     "seed": "tsx prisma/seed.ts",
     "db:migrate": "prisma migrate deploy",
     "postinstall": "prisma generate",
-    "backup": "node scripts/backup.mjs",
+    "backup": "tsx scripts/backup.ts",
     "maintenance": "node scripts/cron-maintenance.mjs"
   },
   "prisma": {

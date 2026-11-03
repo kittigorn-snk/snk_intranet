@@ -165,6 +165,9 @@ export function LinksManager({
                           {link.description}
                         </p>
                       ) : null}
+                      <p className="mt-1 break-all font-mono text-xs text-[var(--text-muted)]">
+                        {link.url}
+                      </p>
                     </div>
                     {isAdmin ? (
                       <div className="flex flex-wrap gap-2">

@@ -69,7 +69,14 @@ export function Sidebar({
     can("inventory.iot")
       ? { href: "/admin/iot", label: t.nav.iotDb }
       : null,
-  ].filter(Boolean) as { href: string; label: string }[];
+    isAdmin
+      ? {
+          href: "https://script.google.com/macros/s/AKfycbwss9esGmmBXW5ZE-UzFYu6cfVnYctQE113GRLJApG2zQ5q5Yqvo-YRlkJ2LCGemom1/exec",
+          label: t.nav.serverRoomTemp,
+          external: true,
+        }
+      : null,
+  ].filter(Boolean) as { href: string; label: string; external?: boolean }[];
 
   const adminNav = [
     can("users.manage")
@@ -96,6 +103,9 @@ export function Sidebar({
       : null,
     adminRole === "admin" || adminRole === "superadmin"
       ? { href: "/admin/health", label: t.nav.systemHealth }
+      : null,
+    adminRole === "admin" || adminRole === "superadmin"
+      ? { href: "/admin/backups", label: t.nav.backups }
       : null,
     { href: "/admin/account", label: t.nav.changePassword },
   ].filter(Boolean) as { href: string; label: string }[];
@@ -146,6 +156,20 @@ export function Sidebar({
                 {t.nav.inventorySection}
               </p>
               {inventoryNav.map((item) => {
+                if (item.external) {
+                  return (
+                    <a
+                      key={item.href}
+                      href={item.href}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      onClick={onClose}
+                      className={adminNavClass(false)}
+                    >
+                      {item.label}
+                    </a>
+                  );
+                }
                 const active =
                   pathname === item.href ||
                   pathname.startsWith(`${item.href}/`);

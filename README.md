@@ -119,4 +119,20 @@ FORCE_HTTPS=true
 NODE_ENV=production
 ```
 
-Uploaded PDFs are stored under `uploads/documents/` (gitignored). Back up that folder and the MySQL database with your deployment.
+Uploaded PDFs are stored under `uploads/documents/` (gitignored).
+
+## Backups
+
+Privileged admins (`admin` / `superadmin`) can create and download SQL dumps from **Administration → Backups**. Each backup also copies the `uploads/` folder on the server.
+
+```bash
+npm run backup
+```
+
+Or schedule `npm run maintenance` (calls `POST /api/cron/backup` with `CRON_SECRET`). Set `MYSQLDUMP_PATH` if `mysqldump` is not on PATH. Old backups under `backups/` are pruned after `BACKUP_KEEP_DAYS` (default 14).
+
+To restore a dump (stop the app first):
+
+```bash
+mysql -h HOST -P 3306 -u snk_app -p snk_intranet < backups/<id>/snk_intranet.sql
+```
